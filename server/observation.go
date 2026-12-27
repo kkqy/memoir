@@ -10,14 +10,21 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+const withdrawWords = `(?:不对[，,。 ]*)?我?(?:(?:刚才|刚刚|方才)我?)?(?:(?:这|那|上一)句)?(?:说错了|记错了|说岔了|记岔了|打错了|口误了?)`
+
 var (
-	pastHint       = regexp.MustCompile(`小时候|小时侯|那时候|那会儿|我那年|当年|从前|以前|过去我|我过去|我记得|还记得|后来|那一?年|那晚|那天|头一回|第一次|上小学|上中学|上大学|念大学|读大学|参加工作|进厂|下乡|插队|结婚那|刚毕业|出生|生于|我家原来|[0-9]{2,4}年|[0-9]+岁时`)
-	todayHint      = regexp.MustCompile(`今天|今早|今儿|刚刚|刚才|这会儿|这两天|明天|明早|[上下]午好|早上好|晚上好|中午好|刚[去买送吃回到]`)
-	omitHint       = regexp.MustCompile(`这(?:段|件事|事|个|些).{0,5}(?:别|不要|不想|不能)(?:写|记|提|放进|收录|告诉)|别写进|别记下来|不放进书里|只聊聊|替我保密`)
-	quotedSpeech   = regexp.MustCompile(`“[^”]*”|「[^」]*」|"[^"]*"`)
-	omitPrevious   = regexp.MustCompile(`^(?:(?:刚才|刚刚|方才)(?:说的)?)?(?:(?:这|那|上一)(?:段话?|个|件事|条|句|事)(?:就|先)?(?:不要|不想|不|别)(?:写|记|提|收录|放进)(?:进书里?|到书里?|书里?|了)?|(?:先)?(?:不要|别|不)(?:写|记)(?:这|那|上一)(?:段话?|件事|条|句|事))[吧啊。！!]*$`)
+	pastHint     = regexp.MustCompile(`小时候|小时侯|那时候|那会儿|我那年|当年|从前|以前|过去我|我过去|我记得|还记得|后来|那一?年|那晚|那天|头一回|第一次|上小学|上中学|上大学|念大学|读大学|参加工作|进厂|下乡|插队|结婚那|刚毕业|出生|生于|我家原来|[0-9]{2,4}年|[0-9]+岁时`)
+	todayHint    = regexp.MustCompile(`今天|今早|今儿|刚刚|刚才|这会儿|这两天|明天|明早|[上下]午好|早上好|晚上好|中午好|刚[去买送吃回到]`)
+	omitHint     = regexp.MustCompile(`这(?:段|件事|事|个|些).{0,5}(?:别|不要|不想|不能)(?:写|记|提|放进|收录|告诉)|别写进|别记下来|不放进书里|只聊聊|替我保密`)
+	quotedSpeech = regexp.MustCompile(`“[^”]*”|「[^」]*」|"[^"]*"`)
+	omitPrevious = regexp.MustCompile(`^(?:` + withdrawWords + `[，,。！! ]*)?(?:(?:刚才|刚刚|方才)(?:说的)?)?(?:` +
+		`(?:这|那|上一)(?:段话?|个|件事|条|句|事)(?:就|先)?(?:不要|不想|不|别)(?:写|记|提|收录|放进)(?:进书里?|到书里?|书里?|了)?|` +
+		`先?(?:不要|别|不)(?:(?:写|记)(?:这|那|上一)(?:段话?|件事|条|句|事)|写进书里?|写到书里?|记下来|放进书里?|写了))[吧啊。！!]*$`)
 	correctionHint = regexp.MustCompile(`说错了|记错了|记岔|说岔|听岔|听错了|打错了|口误|更正一下|应该是|不是.{1,18}[，,]?是`)
-	retractLast    = regexp.MustCompile(`^(?:不对[，,。 ]*)?我?(?:刚才|刚刚|方才)?我?(?:(?:这|那|上一)句)?(?:说错了|记错了|说岔了|记岔了|打错了|口误了?)[。！! ]*$`)
+	retractLast    = regexp.MustCompile(`^` + withdrawWords + `[。！! ]*$`)
+	correctionLead = regexp.MustCompile(`^` + withdrawWords + `[，,。！! ]*`)
+	correctionEnd  = regexp.MustCompile(`[，,。 ]+` + withdrawWords + `[。！! ]*$`)
+	notRecalled    = regexp.MustCompile(`想不起来|想不起了|想不清|记不清|记不得|不确定|不记得`)
 	changeDetail   = regexp.MustCompile(`不是([^，,。！!？?]{1,16}?)[，, ]*(?:而是|应该是|是)([^，,。！!？?]{1,16})[。！!]*$`)
 	yearsInSpeech  = regexp.MustCompile(`(?:[0-9０-９一二两三四五六七八九〇零○]{2,4}|阿[一二三四五六七八九])年`)
 	ageInSpeech    = regexp.MustCompile(`[0-9０-９一二两三四五六七八九十百〇零○]+岁`)
@@ -61,7 +68,14 @@ func sameClaim(left, right string) bool {
 	return a != "" && a == b
 }
 
-// 只替换本人明确指出且能唯一对应的字词。其余部分照录，聊天中的两次说法都保留。
+func restatedEvent(text string) bool {
+	text = normalizeNumbers(text)
+	location := strings.TrimPrefix(strings.TrimPrefix(text, "我"), "是")
+	return !notRecalled.MatchString(text) && (pastHint.MatchString(text) || pastEvent.MatchString(text) ||
+		strings.HasPrefix(location, "在"))
+}
+
+// 只说时间时保留原句。重新讲了一件事时，整句采用本人的新说法，不能把新年份配上旧城市。
 func amendedClaim(old, answer string) (corrected string, ambiguous bool) {
 	parts := []*regexp.Regexp{dateInSpeech, ageInSpeech, yearsInSpeech}
 	if detail := changeDetail.FindStringSubmatch(answer); detail != nil {
@@ -89,29 +103,45 @@ func amendedClaim(old, answer string) (corrected string, ambiguous bool) {
 			if match == nil {
 				return "", false
 			}
+			if part.FindString(to) != to {
+				if restatedEvent(to) {
+					return to + "。", false
+				}
+				return "", true
+			}
 			return old[:match[0]] + to + old[match[1]:], false
 		}
 		n := strings.Count(old, from)
 		if n == 1 {
+			if restatedEvent(to) && !restatedEvent(from) {
+				return to + "。", false
+			}
 			return strings.Replace(old, from, to, 1), false
 		}
 		return "", n > 1
 	}
-	if year := bareYear.FindStringSubmatch(answer); year != nil {
-		answer = year[1] + "年"
+	restated := correctionLead.ReplaceAllString(answer, "")
+	restated = correctionEnd.ReplaceAllString(restated, "")
+	restated = strings.TrimPrefix(strings.TrimPrefix(restated, "应该是"), "是")
+	next := strings.TrimRight(restated, "，,。！! ")
+	if year := bareYear.FindStringSubmatch(next); year != nil {
+		next = year[1] + "年"
 	}
 	for _, part := range parts {
-		if len(part.FindAllString(answer, 2)) != 1 {
+		if next == "" || part.FindString(next) != next {
 			continue
 		}
 		candidates := part.FindAllString(old, 2)
 		if len(candidates) > 1 {
 			return "", true
 		}
-		next := part.FindString(answer)
 		if len(candidates) == 1 && normalizeNumbers(next) != normalizeNumbers(candidates[0]) {
 			return part.ReplaceAllString(old, next), false
 		}
+		return "", false
+	}
+	if (correctionLead.MatchString(answer) || correctionEnd.MatchString(answer)) && restatedEvent(restated) {
+		return restated, false
 	}
 	return "", false
 }
@@ -165,14 +195,15 @@ func observe(ctx context.Context, tx pgx.Tx, bid, id int64, text string, editing
 			return err
 		}
 		// “我刚才说错了”还没有给出正确说法。只搁置紧挨着的那件事，等本人补充。
-		if retractLast.MatchString(text) {
+		unsure := correctionLead.MatchString(text) && notRecalled.MatchString(text)
+		if retractLast.MatchString(text) || unsure {
 			_, err = tx.Exec(ctx, `WITH held AS (
 				UPDATE memories SET state='pending',concern='本人说刚才讲错了'
 				WHERE book_id=$1 AND state IN ('recorded','confirmed')
 				AND source=COALESCE((SELECT related FROM memories WHERE source=$2 AND state='repeat'),$2)
 				RETURNING book_id,source
 			) INSERT INTO memories(source,book_id,body,state,related)
-				SELECT $3,book_id,$4,'repeat',source FROM held`, bid, lastSource, id, text)
+				SELECT $3,book_id,$4,'repeat',source FROM held WHERE NOT $5`, bid, lastSource, id, text, unsure)
 			return err
 		}
 		correcting := correctionHint.MatchString(text)
@@ -219,9 +250,13 @@ func observe(ctx context.Context, tx pgx.Tx, bid, id int64, text string, editing
 			}
 			if asked || (i == 0 && correcting && (lastSource == old.ID || changeDetail.MatchString(text))) {
 				fixed, ambiguous := amendedClaim(old.Text, text)
-				if ambiguous {
-					// 本人已说有误，但有两处可以对应。原说法和改口都先留在聊天里。
-					_, err = tx.Exec(ctx, `UPDATE memories SET state='pending',concern='需要分清更正的是哪一处' WHERE source=$1`, old.ID)
+				if ambiguous || fixed == "" && lastSource == old.ID && correctionLead.MatchString(text) {
+					// 本人已经否定上一句，但没说清要改哪一处。原话和改口都只留在聊天里。
+					concern := "本人说刚才讲错了"
+					if ambiguous {
+						concern = "需要分清更正的是哪一处"
+					}
+					_, err = tx.Exec(ctx, `UPDATE memories SET state='pending',concern=$2 WHERE source=$1`, old.ID, concern)
 					if err != nil {
 						return err
 					}
@@ -238,15 +273,14 @@ func observe(ctx context.Context, tx pgx.Tx, bid, id int64, text string, editing
 						}
 					}
 				}
-				if fixed != "" && (correcting || len([]rune(text)) <= 13 || old.Concern == "需要再听本人说清楚") {
-					updated := inspectChronology(fixed, now, birth)
-					if updated.Concern == "" {
-						text, c = fixed, updated
-						state = "confirmed"
-						related = old.ID
-						oldBirth = old.Birth
-						break
-					}
+				retelling := asked && old.Concern == "本人说刚才讲错了"
+				if retelling && fixed == "" && restatedEvent(text) && !correcting && !casualToday(text) {
+					fixed = text
+				}
+				if fixed != "" && (correcting || retelling || len([]rune(text)) <= 13 || old.Concern == "需要再听本人说清楚") {
+					text, c = fixed, inspectChronology(fixed, now, birth)
+					state, related, oldBirth = "confirmed", old.ID, old.Birth
+					break
 				}
 			}
 			if i == 0 && old.State == "pending" && lastSource == old.ID {
@@ -262,17 +296,19 @@ func observe(ctx context.Context, tx pgx.Tx, bid, id int64, text string, editing
 			}
 		}
 	}
+	// 新说法也可能有疑点。无论能否直接入稿，都不能再用已经否定的旧说法。
+	if state == "confirmed" {
+		_, err = tx.Exec(ctx, `WITH previous AS (UPDATE memories SET state='replaced' WHERE source=$1 RETURNING source)
+			UPDATE entries SET selected=false WHERE id IN (SELECT source FROM previous)`, related)
+		if err != nil {
+			return err
+		}
+	}
 	if state != "repeat" {
 		switch {
 		case c.Concern != "":
 			state = "pending"
-		case state == "confirmed":
-			_, err = tx.Exec(ctx, `WITH previous AS (UPDATE memories SET state='replaced' WHERE source=$1 RETURNING source)
-				UPDATE entries SET selected=false WHERE id IN (SELECT source FROM previous)`, related)
-			if err != nil {
-				return err
-			}
-		case (!pastHint.MatchString(normalizeNumbers(text)) || nonliteral.MatchString(text)) && c.BirthYear == 0:
+		case state != "confirmed" && (!pastHint.MatchString(normalizeNumbers(text)) || nonliteral.MatchString(text)) && c.BirthYear == 0:
 			if !editing {
 				return nil
 			}

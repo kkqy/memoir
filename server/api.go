@@ -30,9 +30,12 @@ type entry struct {
 	Eligible bool   `json:"eligible"`
 }
 
+// “是1973年”这样的改口在聊天里保留原样。摘录时优先采用本人选过的文字，其次采用核对后的完整往事。
+const entryExcerpt = `COALESCE(excerpt,(SELECT m.body FROM memories m WHERE m.source=entries.id AND m.state='confirmed'),corrected,body)`
+
 const entryColumns = `id,kind,COALESCE(corrected,body),
 	CASE WHEN corrected IS NULL THEN '' ELSE body END,
-	selected,COALESCE(excerpt,corrected,body),kind<>'question'
+	selected,` + entryExcerpt + `,kind<>'question'
 	AND NOT EXISTS(SELECT 1 FROM memories m WHERE m.source=entries.id AND m.state NOT IN ('recorded','confirmed'))`
 
 func send(w http.ResponseWriter, status int, value any) {
@@ -256,7 +259,7 @@ func (s *server) selectEntry(w http.ResponseWriter, r *http.Request, b book) {
 			return omitMemory(ctx, tx, b.ID, id)
 		}
 		var excerpt string
-		err := tx.QueryRow(ctx, `UPDATE entries SET selected=true,excerpt=COALESCE($3,excerpt,corrected,body)
+		err := tx.QueryRow(ctx, `UPDATE entries SET selected=true,excerpt=COALESCE($3,`+entryExcerpt+`)
 			WHERE book_id=$1 AND id=$2 AND kind<>'question' RETURNING excerpt`, b.ID, id, in.Excerpt).Scan(&excerpt)
 		if err != nil {
 			return err

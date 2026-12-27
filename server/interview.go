@@ -62,7 +62,7 @@ func (s *server) keepReply(ctx context.Context, bid int64, reply chatReply) erro
 func clarification(text, concern string) string {
 	switch concern {
 	case "本人说刚才讲错了":
-		return "好，刚才那句先不写。您想怎么改？"
+		return "好，刚才那句先不写。您能把这件事再说一遍吗？"
 	case "需要分清更正的是哪一处":
 		return "我怕把两件事弄混了。您能把想改的那件事单独讲一遍吗？"
 	case "月日对不上日历":
@@ -151,6 +151,9 @@ func (s *server) ask(ctx context.Context, b book, latest int64, photo []byte) (c
 	}
 	if privateLine(last.Text) || last.State == "excluded" {
 		return chatReply{text: "好，咱们略过这段。"}, nil
+	}
+	if correctionLead.MatchString(last.Text) && notRecalled.MatchString(last.Text) {
+		return chatReply{text: "没关系，刚才那句先放一放，想起来再说。"}, nil
 	}
 	if retractLast.MatchString(last.Text) {
 		return chatReply{text: "没事，您慢慢想。"}, nil

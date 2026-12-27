@@ -158,6 +158,12 @@ func TestMemoryControlsAndPrivateLines(t *testing.T) {
 	add("这段先别写。")
 	add("后来到过厦门。")
 	add("不写这段。")
+	add("那年我和哥哥吵了一架。")
+	add("别写进书里。")
+	add("我小时候偷偷去过水库。")
+	add("别记下来。")
+	add("当年我在城里欠了一笔钱。")
+	add("我刚才说错了，这段别写。")
 	early := add("我1948年就参加工作了。")
 	born := add("我是1956年出生的。")
 	story := add("1977年我去了广东。还有一句悄悄话。")
@@ -197,6 +203,53 @@ func TestMemoryControlsAndPrivateLines(t *testing.T) {
 	request(t, h, code, "PUT", earlyPath, map[string]string{"action": "exclude"}, 204)
 	if got := proposal(); got != "我是1956年出生的。" {
 		t.Fatal(got)
+	}
+}
+
+func TestRestatedExperience(t *testing.T) {
+	s := database(t)
+	h := s.routes()
+	for _, tc := range []struct{ old, correction, want string }{
+		{"我1972年在沈阳工作。", "我说错了，我1973年在大连工作。", "我1973年在大连工作。"},
+		{"我1972年在沈阳工作。", "不是1972年，是1973年在大连工作。", "1973年在大连工作。"},
+		{"那年我在沈阳工作。", "我说错了，是在大连工作。", "在大连工作。"},
+		{"我1972年在沈阳工作。", "我说错了，是1973年。", "我1973年在沈阳工作。"},
+		{"我1972年在沈阳工作。", "我记错了，年份想不起来了。", ""},
+		{"我1972年在沈阳工作。", "我说错了，是大连。", ""},
+		{"我1972年在沈阳工作。", "我说错了，我1973年二月三十日在大连工作。", ""},
+	} {
+		t.Run(tc.correction, func(t *testing.T) {
+			code, bid := trial(t, s)
+			path := fmt.Sprintf("/api/books/%d", bid)
+			old, err := s.add(t.Context(), bid, "voice", tc.old, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			request(t, h, code, "PATCH", fmt.Sprintf("%s/entries/%d", path, old), map[string]bool{"selected": true}, 204)
+			id, err := s.add(t.Context(), bid, "voice", tc.correction, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.want == "" {
+				request(t, h, code, "POST", path+"/suggest/memoir", nil, 400)
+				return
+			}
+			// 摘录应预填更正后的往事，聊天气泡仍然显示本人当时说的话。
+			var view struct{ Entries []entry }
+			if err = json.Unmarshal(request(t, h, code, "GET", path, nil, 200), &view); err != nil {
+				t.Fatal(err)
+			}
+			last := view.Entries[len(view.Entries)-1]
+			if last.Body != tc.correction || last.Excerpt != tc.want {
+				t.Errorf("聊天原话或摘录有误，得到 %+v", last)
+			}
+			request(t, h, code, "PATCH", fmt.Sprintf("%s/entries/%d", path, id), map[string]bool{"selected": true}, 204)
+			var got struct{ Text string }
+			data := request(t, h, code, "POST", path+"/suggest/memoir", nil, 200)
+			if err = json.Unmarshal(data, &got); err != nil || got.Text != tc.want {
+				t.Fatalf("改口之后应只采用 %q，实际得到 %q，%v", tc.want, got.Text, err)
+			}
+		})
 	}
 }
 
@@ -310,6 +363,7 @@ func TestSpokenNumbers(t *testing.T) {
 		{"我一九四八年就开始念小学。", "不是1948年，是1962年。", "我1962年就开始念小学。"},
 		{"我1956年出生，1974年去武汉。", "不是一九七四，是一九七五。", "我1956年出生，一九七五年去武汉。"},
 		{"我十八岁第一次出远门。", "不是八岁，是九岁。", ""},
+		{"那年是妈妈带我进的城。", "不是妈妈，是我爸。", "那年是我爸带我进的城。"},
 		{"我1974年去武汉，后来才想起一九七四年我还去过无锡。", "不是1974年，是1975年。", ""},
 		{"阿三年我去念大学。", "八三年。", "八三年我去念大学。"},
 		{"我当时一百五十岁。", "十五岁。", "我当时十五岁。"},
