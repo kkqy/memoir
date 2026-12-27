@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 调试包可以通过本地 HTTP 访问开发服务器。 -->
+    <application android:usesCleartextTraffic="true"/>
+</manifest>

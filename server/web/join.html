@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>拾光 · 聊聊家常</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100svh;display:grid;place-items:center;background:#f5f5f0;color:#20332b;text-align:center;font:19px/1.65 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+main{width:min(100%,480px);padding:24px 16px}
+article{background:#fff;border:1px solid #e8e7de;border-radius:24px;overflow:hidden}
+header{background:#fcf4e7;padding-top:30px}
+.brand{font:bold 31px/1.3 "Noto Serif CJK SC",serif;display:flex;align-items:center;justify-content:center;gap:8px;color:#20594d}
+.brand svg{width:42px}.brand span{display:none}
+.landscape{width:100%;display:block}
+section{padding:28px 24px}
+h1{font-size:25px;line-height:1.45;margin:0 0 10px}
+p{margin:0;color:#4a5c53;text-wrap:pretty}
+a,button,input{display:block;width:100%;padding:12px;border:0;border-radius:14px;font:inherit}
+a{background:#205e4e;color:white;font-weight:650;margin:26px 0 6px;text-decoration:none}
+button{color:#185b46;background:white;cursor:pointer}
+input{font-size:16px;background:#f1f4f1}
+a:focus-visible,button:focus-visible{outline:3px solid #cb591c}
+#guide{font-size:17px;margin-top:8px}
+</style>
+</head>
+<body>
+<main><article>
+  <header>{{template "brand"}}{{template "landscape"}}</header>
+  <section>
+    <h1>来和阿禾聊聊天吧</h1>
+    <p id="intro">聊聊今天，也说说从前。<br>把日子慢慢写成一本回忆录。</p>
+    <div id="actions" hidden>
+      <a id="open">打开拾光</a>
+      <button id="copy">复制邀请链接</button>
+      <input id="link" readonly hidden aria-label="邀请链接">
+      <p id="guide" role="status">打开后，点“开始聊天”就好。</p>
+    </div>
+    <noscript>请把这条邀请链接粘贴到拾光里。</noscript>
+  </section>
+</article></main>
+<script>
+const code=new URLSearchParams(location.hash.slice(1)).get('invite');
+if(!code){
+  if(location.pathname==='/') location.replace('/admin/');
+  else document.getElementById('intro').textContent='请打开家人发来的完整邀请链接。';
+}else{
+  const link=document.getElementById('link');
+  const guide=document.getElementById('guide');
+  link.value=location.origin+'/join/#invite='+encodeURIComponent(code);
+  const manual=location.origin+'/join/?copy=1#invite='+encodeURIComponent(code);
+  const target='io.github.kkqy.memoir';
+  document.getElementById('open').href='intent://join?invitation='+encodeURIComponent(link.value)
+    +'#Intent;scheme='+target+';package='+target+';S.browser_fallback_url='+encodeURIComponent(manual)+';end';
+  document.getElementById('actions').hidden=false;
+  if(location.search==='?copy=1'){
+    guide.textContent='手机上需要先装好拾光。也可以复制邀请链接，打开拾光后粘贴。';
+  }
+  document.getElementById('copy').onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText(link.value);
+      guide.textContent='已复制。请打开拾光，粘贴链接，再点“开始聊天”。';
+    }catch{
+      link.hidden=false;
+      link.select();
+      guide.textContent='请长按上面的链接复制，再粘贴到拾光里。';
+    }
+  };
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>拾光 · 试访管理</title>
+<style>
+:root {
+  --ink:#202f38; --muted:#5d696f; --line:#e4e6e4; --paper:#f8f8f5;
+  --accent:#b24c23; --jade:#226955; --tint:#e8f4ee; --error:#a13922;
+  --serif:Georgia,"Songti SC","Noto Serif CJK SC",serif;
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {margin:0; background:var(--paper); color:var(--ink); font:15px/1.6 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+h1,h2,p,blockquote {margin:0}
+h1,h2 {line-height:1.4; font-weight:650}
+h1 {font:700 30px/1.4 var(--serif); letter-spacing:.04em}
+h2 {font-size:19px}
+#trial>.empty {margin-top:18px}
+button,input {min-height:44px; font:inherit; color:inherit; border:1px solid var(--line); border-radius:9px; background:white}
+button,a {cursor:pointer; text-decoration:none; transition:background-color .16s,color .16s,border-color .16s}
+button {display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:8px 18px; font-weight:550}
+button:hover {background:#f1f3f2}
+button:disabled {opacity:.7; cursor:progress}
+.primary {background:var(--accent); border-color:transparent; color:white; box-shadow:0 2px 3px #81311112}
+.primary:hover {background:#953d18}
+.bare {color:var(--muted); background:none; border:none; padding:0 10px; font-size:14px}
+.bare:hover {background:#f0f1ef; color:var(--ink)}
+input {width:100%; min-width:0; padding:10px 14px; border-color:#ced3d3; font-size:16px; font-weight:400}
+input::placeholder {color:#707a80; font-size:14px}
+:focus-visible {outline:3px solid #cb7646; outline-offset:3px}
+.icon {width:19px; height:19px; flex:none; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+.row,.brand,.account,nav,nav a,.search,.stat-label,.identity,.config-item {display:flex; align-items:center}
+.row {justify-content:space-between; gap:12px}
+.muted {font-size:14px; color:var(--muted)}
+.error {font-size:14px; background:#fff0e9; color:var(--error); padding:10px 14px; border-radius:8px}
+.brand {gap:9px; font:700 25px/1.25 var(--serif); white-space:nowrap}
+.brand svg {width:38px; height:38px}
+.brand span {font:italic 18px/1 Georgia,serif; color:#616d71; padding-top:6px; letter-spacing:-.03em}
+
+/* 登录 */
+.login {display:grid; grid-template-columns:52% 1fr; min-height:100svh; width:100%; padding:0; background:white}
+.cover {display:grid; justify-items:center; align-content:start; position:relative; overflow:hidden; background:linear-gradient(#fffcf5,#f8ead5)}
+.cover .brand {position:relative; z-index:1; margin-top:16vh; font-size:46px; gap:15px}
+.cover .brand svg {width:66px; height:66px}
+.cover .brand span {font-size:31px; padding-top:10px}
+.landscape {position:absolute; bottom:0; right:0; pointer-events:none; user-select:none}
+.cover .landscape {width:100%; height:70%}
+.login form {align-self:center; justify-self:center; width:min(74%,365px); padding-block:48px}
+.login h1 {margin-bottom:36px}
+label {display:block; font-size:14px; font-weight:550; margin:19px 0 8px}
+.field {position:relative}
+.field>.icon {position:absolute; top:50%; left:15px; transform:translateY(-50%); color:var(--muted)}
+.field input {padding:12px 44px}
+#show-password {position:absolute; right:2px; top:50%; transform:translateY(-50%); width:44px}
+.login .primary {width:100%; min-height:50px; margin-top:30px; gap:12px}
+
+/* 导航 */
+header {background:white; border-bottom:1px solid var(--line)}
+header>div,main {width:min(1100px,90%); margin:auto}
+header>div {display:flex; align-items:center; gap:clamp(28px,5vw,80px); min-height:76px}
+nav {align-self:stretch; gap:32px}
+nav a {position:relative; height:100%; gap:8px; color:var(--muted); font-weight:550}
+nav a:hover,nav a[aria-current] {color:var(--accent)}
+nav a[aria-current]::after {content:""; position:absolute; bottom:-1px; left:0; right:0; height:3px; background:currentColor; border-radius:2px}
+.account {gap:10px; margin-left:auto; font-size:14px}
+.account>svg {width:31px; height:31px; padding:6px; background:#eef0ef; border-radius:50%}
+.account span {max-width:14vw; text-overflow:ellipsis; overflow:hidden; white-space:nowrap}
+.account button {margin-right:-10px}
+.account span::after {content:""; margin-left:18px; border-right:1px solid var(--line)}
+main {padding:38px 0 64px}
+.heading {margin-bottom:24px}
+
+/* 讲述者 */
+.stats {position:relative; isolation:isolate; overflow:hidden; background:#faf3e7; display:grid; grid-template-columns:repeat(3,21%); padding:27px 0; border-radius:16px; margin-bottom:25px}
+.stats .landscape {height:calc(100% + 13px); bottom:-13px; width:min(42%,392px); mask-image:linear-gradient(to right,transparent,#000 38%); z-index:-1}
+.stats>div {padding-left:clamp(24px,3vw,48px)}
+.stats>div+div {border-left:1px solid #e6dacb}
+.stat-label {font-size:14px; color:#59594f; gap:8px}
+.stat-label .icon {color:#996442}
+.stats b {font:550 34px/1.2 system-ui,sans-serif; display:block; margin-top:6px; font-variant-numeric:lining-nums tabular-nums}
+.panel {background:white; border:1px solid var(--line); border-radius:15px; box-shadow:0 2px 4px #283f5104}
+.tools {padding:17px 24px}
+.filters {display:flex; gap:4px; padding:3px; background:#f3f4f2; border-radius:10px}
+.filters button {font-size:14px; color:var(--muted); background:transparent; padding:5px 17px; min-height:36px; border:1px solid transparent; border-radius:7px; white-space:nowrap}
+.filters button:hover {color:var(--ink)}
+.filters button[aria-pressed=true] {background:white; color:var(--ink); border-color:var(--line); box-shadow:0 1px 3px #32413d0e}
+.search {width:min(32%,275px); margin:0}
+.search input {padding:8px 12px 8px 42px; font-size:14px; border-color:#dce0df}
+table {border-collapse:collapse; width:100%; table-layout:fixed; text-align:left; font-size:14px; font-variant-numeric:tabular-nums}
+th,td {padding:11px 8px; border-top:1px solid #eceeec}
+th {background:#fafaf8; color:var(--muted); font-size:13px; font-weight:500}
+th:first-child,td:first-child {width:31%; padding-left:26px}
+th:last-child,td:last-child {width:13%; text-align:right; padding-right:26px}
+tbody tr:hover {background:#fdfcf9}
+.identity {gap:12px; font-size:15px; font-weight:550; overflow-wrap:anywhere}
+.avatar {display:grid; place-items:center; flex:none; width:36px; height:36px; background:#f9e9d9; color:#965526; border-radius:50%; font:600 17px/1 var(--serif)}
+tr:nth-child(4n+2) .avatar {color:#366455; background:#dfefe9}
+tr:nth-child(4n+3) .avatar {color:#475f7b; background:#e7edf7}
+tr:nth-child(4n+4) .avatar {color:#785775; background:#f4e9f2}
+.date,.books {color:var(--muted)}
+.badge {display:inline-flex; align-items:center; gap:7px; color:var(--muted); background:#f0f2f3; border-radius:20px; padding:3px 11px; font-size:13px; white-space:nowrap}
+.badge::before {content:""; background:#899397; width:6px; height:6px; border-radius:50%}
+.badge.on {background:var(--tint); color:var(--jade)}
+.badge.on::before {background:#389779}
+.access {margin-right:-9px; gap:5px; white-space:nowrap}
+.access .icon {width:16px}
+.access[value=disable]:hover {color:var(--error); background:#fdf2eb}
+.access[value=enable] {color:var(--jade)}
+.empty {text-align:center; padding:48px 15px; color:var(--muted)}
+.empty:not(:first-child) {border-top:1px solid var(--line)}
+.empty .icon {width:36px; height:36px; color:#ad7958}
+.empty strong {display:block; color:var(--ink); font-size:17px; margin:8px 0 4px}
+.privacy {display:flex; align-items:flex-start; gap:7px; color:var(--muted); margin:17px 2px; font-size:13px}
+.privacy .icon {width:16px; margin-top:1px}
+
+/* 邀请 */
+dialog {width:min(440px,92%); background:white; color:var(--ink); padding:26px 28px 30px; border-radius:18px; border:none; box-shadow:0 12px 60px #1426311f; overflow-wrap:anywhere}
+dialog::backdrop {background:#14263166}
+dialog .row {margin-bottom:14px}
+dialog .bare {margin:-4px -10px -4px 0; width:44px}
+dialog .primary {width:100%; margin-top:24px; min-height:48px}
+dialog .muted {margin-top:9px}
+#invite {text-align:center; font:500 17px/1.5 monospace; background:#faf8f3; border-color:#eee8dc; padding:12px 0}
+#copy {width:100%; margin-top:10px}
+#copied:not(:empty) {text-align:center; color:var(--jade); margin-top:10px}
+#link {font-size:14px; margin-top:10px}
+
+/* 访谈服务 */
+.service-layout {display:grid; grid-template-columns:minmax(280px,34%) minmax(0,1fr); gap:24px; align-items:start}
+.service-layout .panel {padding:26px}
+.config-item {gap:12px; padding:19px 0; border-bottom:1px solid var(--line)}
+.config-item .icon {color:var(--muted)}
+.config-item .badge {margin-left:auto}
+.config .muted {margin-top:18px}
+.sample {margin:20px 0 16px; padding:20px; background:#faf5ec; border-radius:11px}
+.sample .muted {font-size:13px; color:#835537; margin-bottom:5px}
+.sample p+.muted {margin-top:17px}
+blockquote {font:600 19px/1.6 var(--serif)}
+#start {margin-top:20px}
+#result {scroll-margin-bottom:26px}
+#steps>div {padding-top:14px; margin-top:16px; border-top:1px solid var(--line)}
+#steps .row {margin-bottom:5px}
+#steps span {font-size:13px; font-variant-numeric:tabular-nums; color:var(--jade)}
+#steps p {overflow-wrap:anywhere}
+audio {display:block; width:100%; margin:10px 0}
+#trial-status:not(:empty) {margin-top:16px}
+@media(max-width:900px) {
+  header>div,main {width:93%}
+  .brand span {display:none}
+  .cover .brand span {display:block}
+  .stats {grid-template-columns:repeat(3,22%)}
+  .stats .landscape {width:40%}
+  .service-layout {gap:16px}
+  .service-layout .panel {padding:20px}
+}
+@media(max-width:720px) {
+  .login {display:flex; flex-direction:column}
+  .cover {height:clamp(175px,31svh,300px)}
+  .cover .brand {font-size:28px; margin-top:4svh; gap:8px}
+  .cover .brand svg {width:42px; height:42px}
+  .cover .brand span {font-size:20px; padding-top:6px}
+  .login form {padding:36px 0; width:min(86%,400px)}
+  .login h1 {margin-bottom:26px}
+  header>div,main {width:calc(100% - 32px)}
+  header>div {flex-wrap:wrap; gap:0; padding-top:9px}
+  .brand {font-size:22px; gap:6px}
+  .brand span {display:block; font-size:16px}
+  .brand svg {width:32px; height:32px}
+  .account {gap:4px}
+  .account>svg {display:none}
+  .account span {max-width:18vw}
+  .account span::after {margin-left:12px}
+  nav {width:100%; order:1; gap:24px; height:52px}
+  nav a {font-size:14px; gap:6px}
+  main {padding:24px 0}
+  h1 {font-size:24px}
+  .heading {margin-bottom:18px}
+  .heading button {padding:8px 13px; font-size:14px; gap:5px}
+  .stats {grid-template-columns:repeat(3,1fr); padding:19px 0 58px; margin-bottom:18px}
+  .stats .landscape {width:100%; height:68px; bottom:0; mask-image:linear-gradient(to top,#000 30%,transparent 90%)}
+  .stats>div {padding:0; text-align:center}
+  .stat-label {justify-content:center; gap:5px; font-size:13px}
+  .stat-label .icon {width:16px}
+  .stats b {font-size:30px; margin-top:3px}
+  .tools {flex-direction:column-reverse; padding:15px; gap:12px}
+  .search,.filters {width:100%}
+  .search input {font-size:16px}
+  .filters button {flex:1; padding:4px; min-height:44px}
+  thead {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  table,tbody {display:block}
+  tr {display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:3px 9px; border-top:1px solid var(--line); padding:13px 15px}
+  td,td:first-child,td:last-child {width:auto; padding:0; border:none}
+  td:first-child {grid-column:1/3}
+  .identity {gap:9px}
+  .avatar {width:29px; height:29px; font-size:15px}
+  .date,.books {font-size:12px; grid-row:2; padding-top:2px}
+  .date {padding-left:38px}
+  .date::after {content:" 加入"}
+  .books::before {content:"·"; margin-right:8px}
+  .status {grid-row:1; grid-column:3; text-align:right}
+  .badge {font-size:12px; padding:2px 8px; gap:5px}
+  td:last-child {grid-column:3; grid-row:2}
+  .access {font-size:13px; margin-block:-10px; gap:4px}
+  .access .icon {width:14px}
+  .service-layout {grid-template-columns:100%}
+  .config-item {padding:10px 0}
+  .sample {padding:15px; margin:14px 0}
+  .config .muted {margin-top:12px}
+  #start {width:100%}
+  dialog {padding:20px}
+}
+@media(max-width:365px) {
+  .brand span {display:none}
+  #invite {font-size:15px}
+  .date {padding-left:0}
+  .stat-label .icon {display:none}
+  .heading button {padding-inline:10px}
+}
+@media(prefers-reduced-motion:reduce) {button,a {transition:none}}
+</style>
+</head>
+<body>
+{{define "brand"}}
+<div class="brand">
+  <svg viewBox="0 0 44 44" fill="currentColor" aria-hidden="true">
+    <circle cx="22" cy="13" r="9" fill="#df783d"/>
+    <path d="M4 15Q13 15 21 21V35Q14 30 4 29ZM40 15Q31 15 23 21V35Q30 30 40 29Z" stroke="white" stroke-width="1.4"/>
+    <path d="M1 21V33Q12 33 21 39M43 21V33Q32 33 23 39" fill="none" stroke="currentColor" stroke-width="2.2"/>
+  </svg>
+  拾光<span>Memoir</span>
+</div>
+{{end}}
+
+{{define "landscape"}}
+<svg class="landscape" viewBox="0 0 800 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#fbeedc" stop-opacity="0"/><stop offset=".7" stop-color="#ffe2b8"/>
+    </linearGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#ffe7bf"/><stop offset=".75" stop-color="#e7dfc5"/><stop offset="1" stop-color="#d2d4c0"/>
+    </linearGradient>
+    <linearGradient id="hills" x2=".08" y2="1">
+      <stop stop-color="#456769"/><stop offset="1" stop-color="#a4afa0"/>
+    </linearGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#e9763e"/><stop offset="1" stop-color="#ffb45e"/>
+    </linearGradient>
+    <path id="tree" d="M0 0L-8 1 -4 -4 -7 -4 -3 -11 -6 -10 -2 -18 -4 -17 0 -29 3 -17 2 -17 6 -10 3 -11 7 -4 4 -4 8 1Z"/>
+    <g id="grove">
+      <use href="#tree" transform="translate(3) scale(.8)"/><use href="#tree" x="11"/><use href="#tree" transform="translate(20) scale(1.3)"/>
+      <use href="#tree" x="30"/><use href="#tree" transform="translate(39) scale(.65)"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H800V270H0Z"/>
+  <circle fill="url(#sun)" cx="459" cy="160" r="48"/>
+  <path fill="#fff4d6" opacity=".64" d="M260 129q38 -6 62 -2q17 -12 52 -4l75 7Z M482 156l117 -10 68 8 -83 3Z"/>
+  <path fill="#ebc498" d="M0 139q76 3 109 23t53 12q29 -5 62 10t93 21l38 -3 36 9 35 -4q26 -14 64 -18l67 -23q30 -17 79 -11l52 -18 112 11V270H0Z"/>
+  <path fill="#d3baa0" d="M0 102q63 17 114 50l38 18 17 -3q40 10 76 31l47 4 54 19 60 3 59 -12 72 -9 38 -17 64 -17 32 -23 29 -8 17 -11 30 7 53 -21V269H0Z"/>
+  <path fill="#a7afa0" d="M0 153l103 30 24 -3 20 8 25 -1 51 16 41 17 58 4 44 15h65l42 -9 22 3 37 -4 43 -23 64 -15 48 -21 25 -1 17 -17 71 -14V268H0Z"/>
+  <path fill="url(#hills)" d="M0 118l19 12 16 -2 54 34 50 16 29 22 67 18 43 20 50 8 -59 8 -269 4ZM800 133l-55 32 -33 13 -20 16 -42 11 -54 28 -62 10 -41 10h307Z"/>
+  <path fill="url(#lake)" d="M0 251H800V360H0Z"/>
+  <path fill="#fff3ce" d="M407 251H508L446 254 481 256 427 258 468 260 410 267 477 265 445 270 510 273 439 277 464 279 400 277 450 273 404 270 430 263 408 257 436 255Z M410 287H502L424 290Z M397 303H477L421 305Z M449 313H523L479 315Z"/>
+  <path stroke="#b0afa0" fill="none" d="M166 269h98m-62 7h113m-36 -13h117m112 8h89m-35 9h62M140 309h139m-75 7h40m241 -17h88"/>
+  <g fill="#446668">
+    <use href="#grove" transform="translate(103 230) scale(1.2)"/>
+    <use href="#grove" transform="translate(145 239) scale(.8)"/>
+    <use href="#grove" transform="translate(202 248) scale(.48)"/>
+    <path d="M0 200l35 4 80 22 34 1 21 9 44 7 18 5 48 6H0Z"/>
+  </g>
+  <g fill="#314f52">
+    <use href="#grove" transform="translate(629 259) scale(.8)"/>
+    <use href="#grove" transform="translate(667 248) scale(1.2)"/>
+    <use href="#grove" transform="translate(712 236) scale(1.7)"/>
+    <use href="#grove" transform="translate(766 216) scale(1.9)"/>
+    <path d="M800 203l-35 7 -44 20 -53 15 -29 6 -12 9 -38 7 -8 3H800Z"/>
+  </g>
+  <g fill="none" stroke="#5b5750" stroke-width="2" stroke-linecap="round">
+    <path d="M295 132q10 0 15 6 2 -8 12 -12M338 111q8 1 10 5 2 -8 9 -10M372 135q5 0 8 4 1 -5 7 -7"/>
+  </g>
+  <g fill="#404a45" transform="translate(323 280)">
+    <path d="M-36 0Q8 6 38 -1L27 7H-25Z M-8 3q5 -20 20 -9l6 10Z"/>
+    <circle cx="-19" cy="-11" r="2.5"/>
+    <path d="M-23 3l2 -11h4l4 11Z M-25 -12l6 -4 6 4Z"/>
+    <path stroke="#434d45" stroke-width="1.5" d="M-28 -12L-6 9"/>
+    <path opacity=".35" d="M-30 9h59l-35 3 27 3h-36l4 -1Z"/>
+  </g>
+  <g fill="#223f44">
+    <path d="M800 257l-23 12 -63 18 -27 15 -46 11 -9 6 -58 17 -12 10 -54 14H800Z"/>
+    <use href="#grove" transform="translate(643 326) scale(1.5)"/>
+    <use href="#grove" transform="translate(708 306) scale(2.1)"/>
+    <use href="#grove" transform="translate(572 352) scale(1)"/>
+  </g>
+</svg>
+{{end}}
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+  <g id="user"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 6 0 0 1 16 0v1"/></g>
+  <g id="people"><circle cx="9" cy="8" r="4"/><path d="M2 20v-1a7 5 0 0 1 14 0v1M16 4a4 4 0 0 1 0 8m2 2q4 1 4 6"/></g>
+  <g id="wave"><path d="M3 10v4M7.5 6v12M12 2v20M16.5 7v10M21 10v4"/></g>
+  <g id="book"><path d="M12 6Q8 3 2 4v15q6 -1 10 2 4 -3 10 -2V4q-6 -1 -10 2v15"/></g>
+  <g id="check"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5 -6"/></g>
+  <g id="play"><path d="M6 4v16l13 -8Z"/></g>
+  <g id="cross"><path d="M6 6l12 12M18 6L6 18"/></g>
+</defs>
+</svg>
+{{define "icon"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#{{.}}"/></svg>{{end}}
+{{define "state"}}{{if .}}<span class="badge on">已配置</span>{{else}}<span class="badge">未启用</span>{{end}}{{end}}
+{{if not .LoggedIn}}
+<main class="login">
+  <div class="cover">{{template "brand"}}{{template "landscape"}}</div>
+  <form action="/admin/login" method="post">
+    <h1>管理员登录</h1>
+    {{if .Error}}<p role="alert" class="error">{{.Error}}</p>{{end}}
+    <label for="username">用户名</label>
+    <div class="field">
+      {{template "icon" "user"}}
+      <input id="username" name="username" autocomplete="username" placeholder="请输入用户名" required>
+    </div>
+    <label for="password">密码</label>
+    <div class="field">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></svg>
+      <input id="password" type="password" name="password" autocomplete="current-password" placeholder="请输入密码" required>
+      <button type="button" id="show-password" class="bare" aria-label="显示密码">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10 -15 20 0 -10 15 -20 0Z"/><circle cx="12" cy="12" r="3"/><path id="slash" d="M3 3l18 18" visibility="hidden"/></svg>
+      </button>
+    </div>
+    <button class="primary">登录管理后台<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6 -6 6 6 -6 6"/></svg></button>
+  </form>
+</main>
+<script>
+document.getElementById('show-password').onclick=function(){
+  const input=document.getElementById('password');
+  const show=input.type==='password';
+  input.type=show?'text':'password';
+  this.setAttribute('aria-label',show?'隐藏密码':'显示密码');
+  document.getElementById('slash').setAttribute('visibility',show?'visible':'hidden');
+};
+</script>
+{{else}}
+<header><div>
+  {{template "brand"}}
+  <nav aria-label="后台导航">
+    <a href="#narrators" aria-current="page">{{template "icon" "people"}}试访管理</a>
+    <a href="#services">{{template "icon" "wave"}}访谈服务</a>
+  </nav>
+  <form action="/admin/logout" method="post" class="account">
+    {{template "icon" "user"}}<span>{{.Username}}</span>
+    <button class="bare"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H5a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h6M10 12h11m-4 -4 4 4 -4 4"/></svg>退出登录</button>
+  </form>
+</div></header>
+<main>
+<section id="directory">
+  <div class="row heading">
+    <h1>讲述者管理</h1>
+    <button class="primary" id="new"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg>邀请讲述者</button>
+  </div>
+  <section class="stats" aria-label="试访概况">
+    {{template "landscape"}}
+    <div><span class="stat-label">{{template "icon" "people"}}讲述者</span><b>{{len .People}}</b></div>
+    <div><span class="stat-label">{{template "icon" "check"}}已启用</span><b>{{.Active}}</b></div>
+    <div><span class="stat-label">{{template "icon" "book"}}回忆录</span><b>{{.Books}}</b></div>
+  </section>
+  <section class="panel" aria-label="讲述者名单">
+    {{if .People}}
+    <div class="tools row">
+      <div class="filters" role="group" aria-label="访问状态">
+        <button value="" aria-pressed="true">全部</button>
+        <button value="on" aria-pressed="false">已启用</button>
+        <button value="off" aria-pressed="false">已暂停</button>
+      </div>
+      <label class="search field">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16l5 5"/></svg>
+        <input type="search" placeholder="搜索讲述者" aria-label="搜索讲述者">
+      </label>
+    </div>
+    <table aria-label="讲述者访问权限">
+      <thead><tr><th>讲述者</th><th>加入日期</th><th>回忆录</th><th>访问状态</th><th>操作</th></tr></thead>
+      <tbody>
+        {{range .People}}
+        <tr data-access="{{if .Active}}on{{else}}off{{end}}">
+          <td><div class="identity"><span class="avatar" aria-hidden="true">{{printf "%.1s" .Alias}}</span><span class="name">{{.Alias}}</span></div></td>
+          <td class="date">{{.Date}}</td>
+          <td class="books">{{.Books}} 本</td>
+          <td class="status">{{if .Active}}<span class="badge on">已启用</span>{{else}}<span class="badge">已暂停</span>{{end}}</td>
+          <td><form action="/admin/narrators/{{.ID}}/access" method="post">
+            {{if .Active}}
+            <button name="access" value="disable" class="bare access" aria-label="暂停 {{.Alias}} 的访问">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="2.5"/></svg>暂停
+            </button>
+            {{else}}
+            <button name="access" value="enable" class="bare access" aria-label="恢复 {{.Alias}} 的访问">{{template "icon" "play"}}恢复</button>
+            {{end}}
+          </form></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    <div id="no-results" class="empty" role="status" hidden>没找到符合条件的讲述者</div>
+    {{else}}
+    <div class="empty">{{template "icon" "book"}}<strong>还没有讲述者</strong>点击“邀请讲述者”，为第一位讲述者生成试访码。</div>
+    {{end}}
+  </section>
+  <p class="privacy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6q0 7 8 11 8 -4 8 -11V5ZM9 12l2 2 4 -5"/></svg>后台只显示参与情况，无法查看访谈、照片和书稿。</p>
+</section>
+<section id="interview" hidden>
+  <h1 class="heading">访谈服务</h1>
+  <div class="service-layout">
+    <section class="config panel">
+      <h2>服务配置</h2>
+      <div class="config-item">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19l-3 3V6q0 -3 3 -3h12q3 0 3 3v10q0 3 -3 3ZM8 9h8M8 13h6"/></svg>
+        文字访谈{{template "state" .Model}}
+      </div>
+      <div class="config-item">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="12" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
+        语音输入{{template "state" .ASR}}
+      </div>
+      <div class="config-item">{{template "icon" "wave"}}实时通话{{template "state" .TTS}}</div>
+      <p class="muted">手动记录、编辑和导出始终可用。</p>
+    </section>
+    <section class="panel" id="trial">
+      <h2>样例试访</h2>
+      {{if or .Model .ASR}}
+      <div class="sample">
+        {{if .Model}}<p class="muted">续聊笔记</p><p>{{.SampleNotes}}</p>{{end}}
+        <p class="muted">模拟讲述 · {{if .ASR}}合成语音{{else}}文字{{end}}</p>
+        <blockquote>“{{.SampleLine}}”</blockquote>
+      </div>
+      <p>{{if .Model}}看看采访者能否分清这两趟行程。{{else}}看看转写结果和原话是否一致。{{end}}</p>
+      <p class="muted">仅发送虚构样例，不读取家庭资料。调用服务可能收费。</p>
+      <button class="primary" id="start">{{template "icon" "play"}}<span>开始试访</span></button>
+      <div id="result" aria-live="polite">
+        <div id="steps"></div>
+        <p id="trial-status"></p>
+      </div>
+      {{else}}
+      <div class="empty">{{template "icon" "wave"}}<strong>尚未启用访谈服务</strong>配置文字访谈或语音输入后，就可以用虚构样例试访。</div>
+      {{end}}
+    </section>
+  </div>
+</section>
+</main>
+
+<dialog id="invitation" aria-labelledby="invite-title">
+  <div class="row">
+    <h2 id="invite-title">{{if .Code}}已为 {{.Alias}} 开通试访{{else}}邀请讲述者{{end}}</h2>
+    <form method="dialog"><button class="bare" aria-label="关闭">{{template "icon" "cross"}}</button></form>
+  </div>
+  {{if .Code}}
+  <p>请私下发给本人。装好拾光后，点开邀请链接就能开始。</p>
+  <label for="invite">试访码</label>
+  <input id="invite" readonly value="{{.Code}}" onclick="this.select()">
+  <input id="link" hidden readonly aria-label="邀请链接">
+  <button class="primary" id="copy-link">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 7l2 -2a5 5 0 0 1 7 7l-2 2M7 10l-2 2a5 5 0 0 0 7 7l2 -2M8 16l8 -8"/></svg>复制邀请链接
+  </button>
+  <button id="copy">复制试访码</button>
+  <p id="copied" role="status"></p>
+  {{else}}
+  <form action="/admin/narrators" method="post">
+    <label for="alias">称呼</label>
+    <input id="alias" name="alias" required maxlength="48" placeholder="例如，周叔叔" autocomplete="off" autofocus>
+    {{if .Error}}<p role="alert" class="error">{{.Error}}</p>{{end}}
+    <p class="muted">试访码只显示一次，持码人可以查看和编辑这位讲述者的所有书。</p>
+    <button class="primary">生成试访码</button>
+  </form>
+  {{end}}
+</dialog>
+
+<script>
+const directory=document.getElementById('directory');
+const interview=document.getElementById('interview');
+const tabs=document.querySelectorAll('nav a');
+function showPage(){
+  const services=location.hash==='#services';
+  interview.hidden=!services;
+  directory.hidden=services;
+  for(const tab of tabs){
+    if(tab.hash===(services?'#services':'#narrators')) tab.setAttribute('aria-current','page');
+    else tab.removeAttribute('aria-current');
+  }
+  const audio=interview.querySelector('audio');
+  if(!services && audio) audio.pause();
+}
+window.onhashchange=showPage;
+showPage();
+
+{{if .People}}
+const search=document.querySelector('.search input');
+const filters=document.querySelectorAll('.filters button');
+const rows=document.querySelectorAll('tbody tr');
+function filterRows(){
+  const query=search.value.trim().toLowerCase();
+  const status=document.querySelector('.filters [aria-pressed=true]').value;
+  let visible=0;
+  for(const row of rows){
+    const name=row.querySelector('.name').textContent.toLowerCase();
+    row.hidden=(status!=='' && row.dataset.access!==status) || !name.includes(query);
+    if(!row.hidden) visible++;
+  }
+  document.getElementById('no-results').hidden=visible!==0;
+}
+for(const button of filters){
+  button.onclick=()=>{
+    for(const item of filters) item.setAttribute('aria-pressed',item===button);
+    filterRows();
+  };
+}
+search.oninput=filterRows;
+{{end}}
+
+const invitation=document.getElementById('invitation');
+document.getElementById('new').onclick=()=>invitation.showModal();
+{{if or .Code .Error}}invitation.showModal();{{end}}
+{{if .Code}}
+invitation.onclose=()=>location.replace('/admin/');
+const code=document.getElementById('invite');
+const link=document.getElementById('link');
+link.value=window.location.origin+'/join/#invite='+encodeURIComponent(code.value);
+async function copy(field,title){
+  const status=document.getElementById('copied');
+  try{
+    await navigator.clipboard.writeText(field.value);
+    status.textContent=title+'已复制';
+  }catch{
+    field.hidden=false;
+    field.focus();
+    field.select();
+    status.textContent='已选中'+title+'，请手动复制';
+  }
+}
+document.getElementById('copy-link').onclick=()=>copy(link,'邀请链接');
+document.getElementById('copy').onclick=()=>copy(code,'试访码');
+{{end}}
+
+{{if or .Model .ASR}}
+const start=document.getElementById('start');
+const steps=document.getElementById('steps');
+const feedback=document.getElementById('trial-status');
+function step(title,ms,text){
+  const item=document.createElement('div');
+  const row=document.createElement('div');
+  row.className='row';
+  const name=document.createElement('strong');
+  name.textContent=title;
+  const time=document.createElement('span');
+  time.textContent=ms+' 毫秒';
+  row.append(name,time);
+  item.append(row);
+  if(text){
+    const line=document.createElement('p');
+    line.textContent=text;
+    item.append(line);
+  }
+  steps.append(item);
+}
+start.onclick=async()=>{
+  steps.replaceChildren();
+  start.disabled=true;
+  start.querySelector('span').textContent='试访中…';
+  feedback.className='muted';
+  feedback.textContent='正在等待服务回应。';
+  try{
+    const response=await fetch('/admin/rehearsal',{method:'POST'});
+    if(response.redirected){feedback.textContent='登录已过期，请刷新页面重新登录。';return}
+    const result=await response.json();
+    if(result.transcript) step('断句与转写',result.recognition_ms,result.transcript);
+    if(result.reply) step('采访者的回应',result.reply_ms,result.reply);
+    if(result.audio){
+      step('合成首段语音',result.first_audio_ms);
+      const audio=document.createElement('audio');
+      audio.controls=true;
+      audio.src='data:audio/wav;base64,'+result.audio;
+      steps.append(audio);
+      const total=result.recognition_ms+result.reply_ms+result.first_audio_ms;
+      const summary=document.createElement('p');
+      summary.className='muted';
+      summary.textContent='从样音结束到服务器收到首段回话约 '+(total/1000).toFixed(2)+' 秒，不含手机传输和播放。';
+      steps.append(summary);
+    }
+    feedback.textContent=result.error||'';
+  }catch{
+    feedback.textContent='没能完成试访，请检查服务连接。';
+  }finally{
+    feedback.className=feedback.textContent?'error':'';
+    start.disabled=false;
+    start.querySelector('span').textContent='再试一次';
+    document.getElementById('result').scrollIntoView({block:'nearest'});
+  }
+};
+{{end}}
+</script>
+{{end}}
+</body>
+</html>

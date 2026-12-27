@@ -1,0 +1,52 @@
+-- 试访码只保存摘要，管理员不能在后台翻阅口述、照片和书稿。
+CREATE TABLE IF NOT EXISTS narrators (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    alias text NOT NULL CHECK (char_length(alias) BETWEEN 1 AND 48),
+    access_hash bytea NOT NULL UNIQUE,
+    active boolean NOT NULL DEFAULT true,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS books (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    narrator_id bigint NOT NULL REFERENCES narrators,
+    title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 100),
+    notes text NOT NULL DEFAULT '',
+    draft text NOT NULL DEFAULT '',
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS books_by_narrator ON books(narrator_id, id);
+
+-- 试访阶段随原文保存缩小后的照片。音频仅用于识别，不保留原声。
+CREATE TABLE IF NOT EXISTS entries (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    book_id bigint NOT NULL REFERENCES books,
+    kind text NOT NULL CHECK (kind IN ('text', 'voice', 'photo', 'question')),
+    body text NOT NULL,
+    photo bytea,
+    selected boolean NOT NULL DEFAULT false,
+    -- 允许只摘录原话的一部分，保留更正前的访谈原文。
+    excerpt text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CHECK ((kind = 'photo') = (photo IS NOT NULL)),
+    CHECK (NOT selected OR kind <> 'question')
+);
+CREATE INDEX IF NOT EXISTS entries_by_book ON entries(book_id, id);
+
+-- 保留最初输入。校对只影响聊天和往事，已经选好的入书摘录由本人单独修改。
+ALTER TABLE entries ADD COLUMN IF NOT EXISTS corrected text;
+-- 只有已经送达的核对问题才会关联待澄清的原话。
+ALTER TABLE entries ADD COLUMN IF NOT EXISTS clarifies bigint REFERENCES entries(id);
+
+-- 一条往事可以追溯到讲述者的原话。重复提及和后来的更正通过 related 关联旧说法。
+CREATE TABLE IF NOT EXISTS memories (
+    source bigint PRIMARY KEY REFERENCES entries(id),
+    book_id bigint NOT NULL REFERENCES books(id),
+    body text NOT NULL,
+    event_year integer NOT NULL DEFAULT 0,
+    birth_year integer NOT NULL DEFAULT 0,
+    state text NOT NULL CHECK (state IN ('recorded','pending','confirmed','repeat','replaced','excluded')),
+    concern text NOT NULL DEFAULT '',
+    related bigint REFERENCES entries(id)
+);
+CREATE INDEX IF NOT EXISTS memories_by_book ON memories(book_id, state, source);

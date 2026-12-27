@@ -1,0 +1,8 @@
+**
+!go.mod
+!go.sum
+!server/
+!server/**
+server/**/*_test.go
+server/*_test.go
+server/.tmp/

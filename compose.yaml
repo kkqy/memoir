@@ -1,0 +1,54 @@
+# 复制 .env.example 为 .env，填写三个必填项，执行 docker compose up -d。
+services:
+  memoir:
+    # MEMOIR_TAG 指定 GHCR 版本，默认跟随仓库默认分支发布的 latest。
+    image: ghcr.io/kkqy/memoir:${MEMOIR_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      # BIND_ADDRESS 指定宿主机监听地址，HTTP_PORT 指定端口。默认仅供本机或本机反向代理访问。
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8080}:8080"
+    # .env 中可选的模型配置也会传给后端。只用系统环境变量提供必填项时可以没有此文件。
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Web 管理员用户名。
+      ADMIN_USERNAME: ${ADMIN_USERNAME:?请设置 ADMIN_USERNAME}
+      # Web 管理员密码。
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?请设置 ADMIN_PASSWORD}
+      # 通过 Compose 内网连接下方的数据库服务。
+      PGHOST: db
+      # 使用 PostgreSQL 镜像的默认数据库用户，数据库同名。
+      PGUSER: postgres
+      # 复用数据库初始化密码，避免另填一套连接信息。
+      PGPASSWORD: ${POSTGRES_PASSWORD:?请设置 POSTGRES_PASSWORD}
+
+      # 下列参数写入 .env 即可，也可取消对应行注释以透传系统环境变量。
+      # LLM_PROTOCOL: ${LLM_PROTOCOL:-openai_chat}  # 文字和图片协议，可选 openai_chat、openai_responses、anthropic_messages。
+      # LLM_BASE_URL: ${LLM_BASE_URL:-}            # 服务根地址，含版本路径，不含具体接口名。留空使用协议对应的官方地址。
+      # LLM_MODEL: ${LLM_MODEL:-}                  # 访谈与写稿使用的模型名，看图需支持多模态。
+      # LLM_API_KEY: ${LLM_API_KEY:-}              # 与模型名一起填写，启用 AI 访谈、整理和写稿。
+      # DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}  # 百炼语音密钥。单独配置可语音输入，同时配文字模型可通话。
+      # SPEECH_WS_URL: ${SPEECH_WS_URL:-wss://dashscope.aliyuncs.com/api-ws/v1/realtime}  # 语音服务地址，需匹配密钥地域。
+      # ASR_MODEL: ${ASR_MODEL:-qwen3-asr-flash-realtime}  # 实时语音识别模型。
+      # ASR_SILENCE_MS: ${ASR_SILENCE_MS:-1200}           # 停顿多久算讲完一句，单位毫秒，范围 200 到 6000。
+      # TTS_MODEL: ${TTS_MODEL:-qwen3-tts-flash-realtime}  # 实时语音合成模型。
+      # TTS_VOICE: ${TTS_VOICE:-Cherry}                    # 采访者的合成音色。
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      # 首次初始化数据库的密码。已有数据时，修改变量不会自动修改库内密码。
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请设置 POSTGRES_PASSWORD}
+    volumes:
+      # PostgreSQL 18 的数据目录位于此路径下，所有书稿和照片保存在项目相对目录。
+      - ./data/postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 15

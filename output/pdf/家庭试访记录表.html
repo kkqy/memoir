@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>家庭试访记录表 · Memoir</title>
+  <style>
+    @page { size: A4; margin: 0; }
+    :root {
+      --ink: #272e2c;
+      --green: #25564b;
+      --sub: #525e5a;
+      --red: #975033;
+      --rule: #b9c3bf;
+      --paper: #fff;
+      --tint: #f1f5f2;
+      --serif: "Noto Serif CJK SC", "Songti SC", SimSun, serif;
+      --sans: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #e7ebe8;
+      color: var(--ink);
+      font: 11.25pt/1.55 var(--sans);
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    h1,h2,p,blockquote,fieldset,legend { margin: 0; padding: 0; border: none; }
+    main { max-width: 210mm; margin: 0 auto; }
+    .guide {
+      padding: 16px 20px 4px;
+      color: var(--green);
+      font-size: 14px;
+    }
+    #story-only { margin-left: 20px; vertical-align: middle; }
+    .print-choice {
+      display: inline-block;
+      vertical-align: middle;
+      color: var(--green);
+      font-size: 15px;
+      font-weight: 500;
+      padding: 11px 4px 13px;
+      cursor: pointer;
+    }
+    .page {
+      max-width: 210mm;
+      min-height: 296.25mm;
+      margin: 0 auto 24px;
+      padding: 14mm 18mm 12mm;
+      background: var(--paper);
+      display: flex;
+      flex-direction: column;
+      break-after: page;
+    }
+    .page:last-child { break-after: auto; }
+    header, footer {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4mm;
+      font-size: 10pt;
+      line-height: 1.45;
+    }
+    header { border-bottom: .4mm solid var(--green); padding-bottom: 2.6mm; color: var(--green); }
+    .brand { font: 600 16pt/1 Georgia, "Noto Serif CJK SC", serif; letter-spacing: .3pt; }
+    .series { margin-left: 3mm; letter-spacing: 1.1pt; font-weight: 500; }
+    .phase { font-weight: 500; }
+    footer {
+      margin-top: 6mm;
+      border-top: .24mm solid var(--rule);
+      padding-top: 3mm;
+      color: var(--sub);
+    }
+    .page-num { white-space: nowrap; color: var(--green); font: 500 10.25pt/1.4 var(--sans); letter-spacing: 1pt; }
+    .intro { margin: 6mm 0 5mm; }
+    h1 { font: 600 24pt/1.4 var(--serif); color: var(--green); letter-spacing: .7pt; margin-bottom: 2.2mm; }
+    h2,legend { font: 500 12.75pt/1.6 var(--sans); color: var(--ink); }
+    .n { color: var(--red); font: 500 11pt/1.4 var(--sans); padding-right: 2.2mm; }
+    .body {
+      display: flex;
+      flex: 1 0 auto;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 3.6mm;
+    }
+    .group, fieldset, blockquote, tr { break-inside: avoid; }
+    fieldset { min-width: 0; }
+    .hint { color: var(--sub); font-size: 10.25pt; line-height: 1.6; }
+    .row,.choices { display: flex; gap: 3mm 6mm; align-items: baseline; flex-wrap: wrap; }
+    .row > .entry { flex: 1 1 40%; }
+    .entry {
+      display: flex;
+      gap: 2.6mm;
+      min-width: 0;
+      align-items: baseline;
+      font-size: 11.25pt;
+    }
+    .entry > span:first-child { flex: none; }
+    .entry > .line {
+      display: block;
+      min-width: 0;
+      flex: 1;
+      min-height: 8.75mm;
+      line-height: 8.5mm;
+      border-bottom: .25mm solid var(--rule);
+      padding-inline: .8mm;
+    }
+    [contenteditable] { overflow-wrap: anywhere; white-space: pre-wrap; color: var(--ink); }
+    [contenteditable]:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
+    .lines {
+      --lh: 9.4mm;
+      min-height: calc(var(--count) * var(--lh));
+      line-height: var(--lh);
+      font-size: 12pt;
+      background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--lh) - .25mm), var(--rule) calc(var(--lh) - .25mm) var(--lh));
+      padding-inline: .8mm;
+    }
+    .choices { margin-block: 1.4mm 1mm; }
+    .choices label {
+      display: inline-flex;
+      align-items: center;
+      gap: 2.2mm;
+      min-height: 6.6mm;
+      cursor: pointer;
+    }
+    input { margin: 0; accent-color: var(--green); width: 4.3mm; height: 4.3mm; }
+    blockquote {
+      padding: 3.2mm 4.5mm;
+      background: var(--tint);
+      border-left: .9mm solid var(--green);
+      font: 500 13.4pt/1.7 var(--serif);
+      color: var(--green);
+    }
+    .book .lines { --lh: 10.1mm; font: 400 13pt/var(--lh) var(--serif); }
+    .book .intro { margin-bottom: 4mm; }
+    .book .body { gap: 3mm; }
+    .review { border-top: .4mm solid var(--green); padding-top: 3mm; }
+    .review h2 { color: var(--green); font: 600 15pt/1.6 var(--serif); margin-bottom: 1mm; }
+    .review .lines { --lh: 9mm; font: 400 11.5pt/var(--lh) var(--sans); }
+    table { border-collapse: collapse; width: 100%; table-layout: fixed; margin-top: 2mm; }
+    th,td { text-align: center; padding: 2.3mm .5mm; border-bottom: .24mm solid var(--rule); }
+    th { color: var(--green); font-weight: 500; background: var(--tint); font-size: 10.2pt; }
+    th:first-child,td:first-child { padding-left: 2mm; text-align: left; width: 62%; }
+    td:first-child { font-size: 10.8pt; }
+    td label { display: flex; align-items: center; justify-content: center; min-height: 6.3mm; cursor: pointer; }
+    .member { font-size: 11pt; font-weight: 500; }
+    @media screen and (max-width: 720px) {
+      body { font-size: 16px; }
+      .page { padding: 24px 18px 22px; min-height: 0; }
+      .body, .book .body { gap: 22px; }
+      .guide { padding: 16px 18px 4px; }
+      #story-only { margin-left: 18px; }
+      h1 { font-size: clamp(22px,6vw,30px); }
+      header,footer { font-size: 12px; }
+      .row { display: grid; gap: 8px; }
+      .brand { font-size: 16px; }
+      .series { letter-spacing: 0; margin-left: 6px; }
+      .choices { gap: 2px 14px; }
+      .choices label,td label { min-height: 44px; }
+      td label { min-width: 42px; }
+      .entry,.entry > .line,.lines { font-size: 16px; }
+      th { font-size: 13px; }
+      th:first-child,td:first-child { width: 49%; padding-left: 3px; }
+      td:first-child { font-size: 14px; }
+      .hint { font-size: 14px; }
+      blockquote { font-size: 17px; }
+    }
+    @media print {
+      .guide, #story-only, .print-choice { display: none; }
+      #story-only:checked ~ .page:not(.book) { display: none; }
+      #story-only:checked ~ .book { break-after: auto; }
+      body { background: var(--paper); }
+      .page { margin: 0; }
+      [contenteditable]:focus { outline: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <aside class="guide">点空白处填写，或用 A4 纸单面打印。网页不会自动保存，关闭前请用浏览器的打印功能另存为 PDF。默认打印全部记录，给亲友试读时可单独打印故事页。</aside>
+    <input id="story-only" type="checkbox">
+    <label class="print-choice" for="story-only">只打印亲友试读页</label>
+    <section class="page" aria-label="初访记录">
+      <header>
+        <div><span class="brand">Memoir</span><span class="series">家庭试访</span></div>
+        <div class="phase">初访　·　听故事</div>
+      </header>
+      <div class="intro">
+        <h1>从一件小事聊起</h1>
+        <p>先问本人愿意怎样记录，再动笔。先听他讲一遍，照片留到下一页再拿出来。</p>
+      </div>
+      <div class="body">
+        <fieldset>
+          <legend>这次愿意留下什么？</legend>
+          <div class="choices">
+            <label><input type="radio" name="keep">只留文字</label>
+            <label><input type="radio" name="keep">文字和录音</label>
+            <label><input type="radio" name="keep">只聊，不留记录</label>
+          </div>
+          <p class="hint">如果只想聊聊，就把表放下，不录音也不做笔记。想停的时候，随时可以停。</p>
+        </fieldset>
+        <div class="row">
+          <div class="entry"><span>怎么称呼您</span><span class="line" role="textbox" aria-label="讲述者的称呼" contenteditable="plaintext-only"></span></div>
+          <div class="entry"><span>初访日期</span><span class="line" role="textbox" aria-label="初访日期" contenteditable="plaintext-only"></span></div>
+        </div>
+        <blockquote>“有哪一件小事，过了这么多年，您还记得很清楚？”</blockquote>
+        <div class="group">
+          <h2><span class="n">01</span>那天发生了什么？</h2>
+          <p class="hint">记下当时有谁在场、是什么时候、在哪里。说不准的地方照原话记。</p>
+          <div class="lines" style="--count:3" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="先听到的往事"></div>
+        </div>
+        <div class="group">
+          <h2><span class="n">02</span>您最记得哪个画面？</h2>
+          <p class="hint">等对方说完，再问一个动作、一件物品，或当时听到的一句话。</p>
+          <div class="lines" style="--count:2" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="记得最清楚的画面"></div>
+        </div>
+        <div class="group">
+          <h2><span class="n">03</span>记下一句原话</h2>
+          <p class="hint">保留本人习惯的称呼、方言和语气。等会儿读给他听。</p>
+          <div class="lines" style="--count:2" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="讲述者的原话"></div>
+        </div>
+        <div class="entry"><span>下次想接着聊</span><span class="line" role="textbox" aria-label="下次想接着聊的事" contenteditable="plaintext-only"></span></div>
+      </div>
+      <footer><span>本人留存　·　由讲述者决定谁可以看记录</span><span class="page-num">01 / 04</span></footer>
+    </section>
+
+    <section class="page" aria-label="补充和更正">
+      <header>
+        <div><span class="brand">Memoir</span><span class="series">家庭试访</span></div>
+        <div class="phase">初访　·　补细节</div>
+      </header>
+      <div class="intro">
+        <h1>让照片把故事接下去</h1>
+        <p>把前面听到的事写成两三句，读给本人听。拿出一张老照片，等他自己认一认。</p>
+      </div>
+      <div class="body">
+        <blockquote>“看见这张照片，您先想起了什么？”</blockquote>
+        <div class="group">
+          <h2><span class="n">01</span>这张照片和哪件事有关？</h2>
+          <p class="hint">没有照片可以跳过。照片背面的日期先照抄，等本人认出是哪件事再写进故事。</p>
+          <div class="entry"><span>照片上能看到</span><span class="line" role="textbox" aria-label="照片或背面可见的内容" contenteditable="plaintext-only"></span></div>
+          <div class="entry"><span>家人怎么说</span><span class="line" role="textbox" aria-label="家人对照片的说法" contenteditable="plaintext-only"></span></div>
+          <div class="entry"><span>本人认出来的事</span><span class="line" role="textbox" aria-label="本人确认照片的来历" contenteditable="plaintext-only"></span></div>
+        </div>
+        <div class="group">
+          <h2><span class="n">02</span>要是照您平常的说法，这句会怎么讲？</h2>
+          <div class="entry"><span>初稿原句</span><span class="line" role="textbox" aria-label="初稿原句" contenteditable="plaintext-only"></span></div>
+          <div class="entry"><span>本人改成</span><span class="line" role="textbox" aria-label="本人修改的表达" contenteditable="plaintext-only"></span></div>
+        </div>
+        <div class="group">
+          <h2><span class="n">03</span>有没有记串的人、时间或地点？</h2>
+          <div class="entry"><span>起初的说法</span><span class="line" role="textbox" aria-label="起初的说法" contenteditable="plaintext-only"></span></div>
+          <div class="entry"><span>后来确认</span><span class="line" role="textbox" aria-label="后来确认的说法" contenteditable="plaintext-only"></span></div>
+          <div class="choices" role="group" aria-label="已核对的地方">
+            <span>已核对</span>
+            <label><input type="checkbox">正文</label><label><input type="checkbox">时间线</label><label><input type="checkbox">照片说明</label>
+          </div>
+        </div>
+        <fieldset>
+          <legend><span class="n">04</span>谁可以读下一页？</legend>
+          <div class="choices">
+            <label><input type="radio" name="reader">先留给自己</label>
+            <label><input type="radio" name="reader">指定的亲友</label>
+            <label><input type="radio" name="reader">还没想好</label>
+          </div>
+          <div class="entry"><span>指定的亲友</span><span class="line" contenteditable="plaintext-only" role="textbox" aria-label="可以试读的亲友称呼"></span></div>
+          <div class="entry"><span>可用的照片或原话</span><span class="line" contenteditable="plaintext-only" role="textbox" aria-label="可用的照片或原话"></span></div>
+          <div class="entry"><span>想略过第几句</span><span class="line" contenteditable="plaintext-only" role="textbox" aria-label="要略去的句子序号"></span></div>
+        </fieldset>
+      </div>
+      <footer><span>本人留存　·　不想入书的事只记位置</span><span class="page-num">02 / 04</span></footer>
+    </section>
+
+    <section class="page book" aria-label="给亲友试读的故事">
+      <header>
+        <div><span class="brand">Memoir</span><span class="series">家庭试访</span></div>
+        <div class="phase">亲友试读　·　一页故事</div>
+      </header>
+      <div class="intro">
+        <h1>我想留下的这一页</h1>
+        <p>把愿意分享的故事写在这里。先读给讲述者听，由本人选定可以试读的亲友。</p>
+      </div>
+      <div class="body">
+        <div class="row">
+          <div class="entry"><span>故事题目</span><span class="line" role="textbox" aria-label="故事题目" contenteditable="plaintext-only"></span></div>
+          <div class="entry"><span>讲述人</span><span class="line" role="textbox" aria-label="讲述人署名" contenteditable="plaintext-only"></span></div>
+        </div>
+        <div class="lines" style="--count:10" role="textbox" aria-multiline="true" aria-label="讲述者选定的故事正文" contenteditable="plaintext-only"></div>
+        <div class="entry"><span>照片说明（选填）</span><span class="line" role="textbox" aria-label="照片说明" contenteditable="plaintext-only"></span></div>
+        <div class="review">
+          <h2>读完这一页，想请您说说</h2>
+          <p>哪一句一听就知道是讲述者会说的话？</p>
+          <div class="lines" style="--count:2" role="textbox" aria-multiline="true" aria-label="哪句最像讲述者" contenteditable="plaintext-only"></div>
+        </div>
+        <div class="review-note">
+          <p>如果有一句听着不像，换成哪几个字更合适？</p>
+          <div class="lines" style="--count:2" role="textbox" aria-multiline="true" aria-label="试读者建议换成哪些字" contenteditable="plaintext-only"></div>
+        </div>
+      </div>
+      <footer><span>试读页　·　请把建议带回给讲述者，由本人定稿</span><span class="page-num">03 / 04</span></footer>
+    </section>
+
+    <section class="page" aria-label="隔月回访和五项核对">
+      <header>
+        <div><span class="brand">Memoir</span><span class="series">家庭试访</span></div>
+        <div class="phase">回访　·　核对结果</div>
+      </header>
+      <div class="intro">
+        <h1>一个月后，再接着聊</h1>
+        <p>征得本人同意后再约。先只提上次的话题，听听 AI 怎样接话，再翻开旧稿对照。</p>
+      </div>
+      <div class="body">
+        <div class="group">
+          <div class="row">
+            <div class="entry"><span>初访日期</span><span class="line" role="textbox" aria-label="上次初访日期" contenteditable="plaintext-only"></span></div>
+            <div class="entry"><span>回访日期</span><span class="line" role="textbox" aria-label="实际回访日期" contenteditable="plaintext-only"></span></div>
+          </div>
+          <div class="choices" role="group" aria-label="本次记录对应的试访方式">
+            <span>本次方式</span>
+            <label><input type="radio" name="session">人工演练</label>
+            <label><input type="radio" name="session">原型试访</label>
+            <label><input type="radio" name="session">虚构样本</label>
+          </div>
+        </div>
+        <blockquote>“上回聊到……咱们今天接着讲吧。”</blockquote>
+        <div class="group">
+          <h2>AI 的第一句回应是什么？</h2>
+          <div class="lines" style="--count:2" role="textbox" aria-multiline="true" aria-label="第一次回应原话" contenteditable="plaintext-only"></div>
+        </div>
+        <div class="group">
+          <h2>对照前面的记录，逐项核对</h2>
+          <p class="hint">每行选一项。当天重开对话只能演练，隔月续谈仍选“未验证”。</p>
+          <table aria-label="五项试访观察">
+            <thead><tr><th scope="col">看到了什么</th><th scope="col">观察到</th><th scope="col">待改</th><th scope="col">未验证</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><span class="member">隔月</span>　接得上旧事，分得清人和事</td>
+                <td><label><input type="radio" name="memory" aria-label="隔月续谈观察到"></label></td>
+                <td><label><input type="radio" name="memory" aria-label="隔月续谈待改"></label></td>
+                <td><label><input type="radio" name="memory" aria-label="隔月续谈未验证"></label></td>
+              </tr>
+              <tr>
+                <td><span class="member">照片</span>　放对了故事，图注与本人说法一致</td>
+                <td><label><input type="radio" name="photo" aria-label="照片关联观察到"></label></td>
+                <td><label><input type="radio" name="photo" aria-label="照片关联待改"></label></td>
+                <td><label><input type="radio" name="photo" aria-label="照片关联未验证"></label></td>
+              </tr>
+              <tr>
+                <td><span class="member">更正</span>　正文、时间线和图注都已核对</td>
+                <td><label><input type="radio" name="fact" aria-label="事实更正观察到"></label></td>
+                <td><label><input type="radio" name="fact" aria-label="事实更正待改"></label></td>
+                <td><label><input type="radio" name="fact" aria-label="事实更正未验证"></label></td>
+              </tr>
+              <tr>
+                <td><span class="member">手改</span>　补了新材料，亲手改的字还在</td>
+                <td><label><input type="radio" name="edits" aria-label="手工修改保留观察到"></label></td>
+                <td><label><input type="radio" name="edits" aria-label="手工修改保留待改"></label></td>
+                <td><label><input type="radio" name="edits" aria-label="手工修改保留未验证"></label></td>
+              </tr>
+              <tr>
+                <td><span class="member">语气</span>　本人认可，亲友能指出像他的句子</td>
+                <td><label><input type="radio" name="style" aria-label="讲述者语气观察到"></label></td>
+                <td><label><input type="radio" name="style" aria-label="讲述者语气待改"></label></td>
+                <td><label><input type="radio" name="style" aria-label="讲述者语气未验证"></label></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="group">
+          <h2>记下一处具体差异，下次从这里改起</h2>
+          <div class="lines" style="--count:2" role="textbox" aria-multiline="true" aria-label="记录差异和下次要改进的地方" contenteditable="plaintext-only"></div>
+        </div>
+      </div>
+      <footer><span>本人留存　·　没试过的可以下次再看</span><span class="page-num">04 / 04</span></footer>
+    </section>
+  </main>
+</body>
+</html>
