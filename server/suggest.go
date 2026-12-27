@@ -11,15 +11,34 @@ import (
 var (
 	factNumber    = regexp.MustCompile(`[0-9]{2,}年|[0-9]+(?:月|日|号|岁)`)
 	quotation     = regexp.MustCompile(`[“「"]([^”」"\n]+)[”」"]`)
-	tentativeDate = regexp.MustCompile(`^(?:我记得是|好像是|大概是|可能是|是)?[0-9０-９一二两三四五六七八九〇零○]{2,4}年吧[，,。 ]+`)
+	tentativeDate = regexp.MustCompile(`^(?:我记得是|好像是|大概是|可能是|是)?[\s　]*[0-9０-９一二两三四五六七八九〇零○]{2,4}[\s　]*年吧[，,。 ]+`)
 )
+
+// 只比对本人明确说出的事件和年份。不同时期都可能工作或上学，同一类经历可以有多个年份。
+func eventYears(text string) map[string]map[string]bool {
+	years := make(map[string]map[string]bool)
+	add := func(event, year string) {
+		if years[event] == nil {
+			years[event] = make(map[string]bool)
+		}
+		years[event][year] = true
+	}
+	text = quotedSpeech.ReplaceAllString(text, "")
+	for _, birth := range myBirth.FindAllStringSubmatch(text, -1) {
+		add("出生", strings.Join(birth[1:], ""))
+	}
+	for _, action := range myActivity.FindAllStringSubmatch(text, -1) {
+		if strings.ContainsAny(action[3], unclearSubject) {
+			continue
+		}
+		add(schoolPhrase.ReplaceAllString(action[4], "上$1"), action[1]+action[2])
+	}
+	return years
+}
 
 // 同一日期可以用汉字或阿拉伯数字表达。引语可以调整标点，不能替本人添一句话。
 func groundedDraft(source, draft string) bool {
-	compact := func(s string) string {
-		return normalizeNumbers(strings.Join(strings.Fields(s), ""))
-	}
-	raw, out := compact(source), compact(draft)
+	raw, out := normalizeNumbers(source), normalizeNumbers(draft)
 	facts := map[string]bool{}
 	for _, word := range factNumber.FindAllString(raw, -1) {
 		facts[word] = true
@@ -27,6 +46,19 @@ func groundedDraft(source, draft string) bool {
 	for _, word := range factNumber.FindAllString(out, -1) {
 		if !facts[word] {
 			return false
+		}
+	}
+	// 进厂、结婚的年份即使都在原话里，也不能互换。
+	original := eventYears(raw)
+	for event, years := range eventYears(out) {
+		known := original[event]
+		if known == nil {
+			continue
+		}
+		for year := range years {
+			if !known[year] {
+				return false
+			}
 		}
 	}
 	words := func(s string) string {

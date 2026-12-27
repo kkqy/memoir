@@ -26,17 +26,17 @@ var (
 	correctionEnd  = regexp.MustCompile(`[，,。 ]+` + withdrawWords + `[。！! ]*$`)
 	notRecalled    = regexp.MustCompile(`想不起来|想不起了|想不清|记不清|记不得|不确定|不记得`)
 	changeDetail   = regexp.MustCompile(`不是([^，,。！!？?]{1,16}?)[，, ]*(?:而是|应该是|是)([^，,。！!？?]{1,16})[。！!]*$`)
-	yearsInSpeech  = regexp.MustCompile(`(?:[0-9０-９一二两三四五六七八九〇零○]{2,4}|阿[一二三四五六七八九])年`)
-	ageInSpeech    = regexp.MustCompile(`[0-9０-９一二两三四五六七八九十百〇零○]+岁`)
-	dateInSpeech   = regexp.MustCompile(`[0-9０-９一二三四五六七八九十]+月[0-9０-９一二三四五六七八九十]+[日号]`)
-	bareYear       = regexp.MustCompile(`^(?:是|应该是)?([0-9０-９一二三四五六七八九〇零○]{4})[。！! ]*$`)
+	yearsInSpeech  = regexp.MustCompile(`(?:[0-9０-９一二两三四五六七八九〇零○]{2,4}|阿[一二三四五六七八九])[\s　]*年`)
+	ageInSpeech    = regexp.MustCompile(`[0-9０-９一二两三四五六七八九十百〇零○]+[\s　]*岁`)
+	dateInSpeech   = regexp.MustCompile(`[0-9０-９一二三四五六七八九十]+[\s　]*月[\s　]*[0-9０-９一二三四五六七八九十]+[\s　]*[日号]`)
+	bareYear       = regexp.MustCompile(`^(?:是|应该是)?[\s　]*([0-9０-９一二三四五六七八九〇零○]{4})[。！! ]*$`)
 	elaboration    = regexp.MustCompile(`^(?:是的|是啊|对的|对|没错|确实|当时|那是|其实|那时候)[，,。 ]*`)
 	timeAtStart    = regexp.MustCompile(`^(?:我?[0-9０-９一二两三四五六七八九十〇零○]+岁(?:那年|的?时候|时)|[0-9０-９一二两三四五六七八九〇零○]{4}年)`)
 )
 
 var (
 	yearBeforeMe  = regexp.MustCompile(`^([0-9]{4}年)我`)
-	schoolPhrase  = regexp.MustCompile(`[读念上](小学|初中|中学|高中|大学)`)
+	schoolPhrase  = regexp.MustCompile(`[读念上]了?的?(小学|初中|中学|高中|大学)`)
 	restatedYear  = regexp.MustCompile(`^(?:肯定是)?([0-9]{2,4}年)$`)
 	simplifyClaim = strings.NewReplacer("我记得很清楚", "", "我记得", "", "我没记错", "", "真的是", "", "真的", "", "确实是", "", "确实", "", "没错", "", "那时候", "", "我是在", "我", "我在", "我", "当时", "", "就是", "", "就", "", "已经", "", "了", "", "的", "")
 )
@@ -53,7 +53,7 @@ func privateLine(text string) bool {
 func claimWords(text string) string {
 	text = normalizeNumbers(text)
 	text = strings.Map(func(r rune) rune {
-		if unicode.IsSpace(r) || unicode.IsPunct(r) {
+		if unicode.IsPunct(r) {
 			return -1
 		}
 		return r
@@ -122,7 +122,7 @@ func amendedClaim(old, answer string) (corrected string, ambiguous bool) {
 	}
 	restated := correctionLead.ReplaceAllString(answer, "")
 	restated = correctionEnd.ReplaceAllString(restated, "")
-	restated = strings.TrimPrefix(strings.TrimPrefix(restated, "应该是"), "是")
+	restated = strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(restated, "应该是"), "是"))
 	next := strings.TrimRight(restated, "，,。！! ")
 	if year := bareYear.FindStringSubmatch(next); year != nil {
 		next = year[1] + "年"

@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 type chronology struct {
@@ -15,15 +16,21 @@ type chronology struct {
 
 const beforeBirth = "这件事的年份早于您的出生年份"
 
+// 地名位置出现亲属、接送或否定等字眼时，无法确定是本人的经历。
+const unclearSubject = "我他她爸妈父母爷奶儿女孩孙哥弟姐妹接送带让没不"
+
 var (
 	timeNumber    = regexp.MustCompile(`[0-9〇零○一二两三四五六七八九十百千]+[年月日号岁]`)
 	approximate   = regexp.MustCompile(`[一二两三四五六七八九]{2}`)
 	chineseDigits = map[rune]int{'〇': 0, '零': 0, '○': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9}
 )
 
-// 只转换时间和年龄里的汉字数字，保留“一起”“三哥”等普通话语。
+// 仅供比对。忽略转写在数字前后加入的空格，只转换时间和年龄里的汉字数字，保留“一起”“三哥”等普通话语。
 func normalizeNumbers(text string) string {
 	text = strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return -1
+		}
 		if r >= '０' && r <= '９' {
 			return r - '０' + '0'
 		}
@@ -69,8 +76,8 @@ var (
 	myAge        = regexp.MustCompile(`(?:\b([0-9]{4})年[，,]?我|我(?:在?([0-9]{4})年[，,]?)?)(今年|现在|当年|那年|那时候|那时|当时)?(?:已经|才|刚满|刚|就|有|都|满)?([0-9]+)岁`)
 	myActivity   = regexp.MustCompile(
 		`(?:\b([0-9]{4})年[，,]?我|我(?:是?在?)([0-9]{4})年[，,]?)` +
-			`(?:当时|那年|那时)?(?:就|才|已经)?(?:刚|开始|刚开始)?(?:(?:到|去|在)了?([\p{Han}]{0,5}))?` +
-			`(?:读书|上学|[上念读]了?(?:小学|中学|初中|高中|大学)|念书|毕业|参加工作|工作|上班|进厂|参军|当兵|退伍|结婚|退休)`)
+			`(?:当时|那年|那时)?(?:就|才|已经)?(?:刚|开始|刚开始)?(?:(?:到|去|在)了?([\p{Han}]{0,5}?))?` +
+			`(读书|上学|[上念读]了?的?(?:小学|中学|初中|高中|大学)|念书|毕业|参加工作|工作|上班|进厂|参军|当兵|退伍|结婚|退休)`)
 	nonliteral   = regexp.MustCompile(`开玩笑|玩笑话|逗你|说笑|做梦|梦见|假如|如果|要是|希望|但愿|打算|准备|计划|将来|等到|等我|将会|会在|要在|要去|想在|想去|愿望|说错|记错|[?？]`)
 	pastEvent    = regexp.MustCompile(`那年|那时候|当年|当时|已经|曾经|(?:去|搬|参加|进厂|工作|上学|[上念读](?:小学|中学|大学)|参军|当兵|退伍|结婚|退休|毕业|考上|上|出生)了`)
 	misheardYear = regexp.MustCompile(`阿[0-9]年[吧啊呀呢]?[，,]?(?:我|去|到|在|读|念|上|考|搬|毕业|参加)`)
@@ -78,7 +85,7 @@ var (
 
 func inspectChronology(text string, currentYear int, birthYear int) chronology {
 	var c chronology
-	text = normalizeNumbers(strings.Join(strings.Fields(text), ""))
+	text = normalizeNumbers(text)
 	if uncertainYear.MatchString(text) {
 		c.Concern = "年份还没想准"
 		return c
@@ -135,8 +142,7 @@ func inspectChronology(text string, currentYear int, birthYear int) chronology {
 	// 只比较跟“我”连在一起的年份，不拿同段里家人的年份来推算。
 	for _, action := range myActivity.FindAllStringSubmatch(text, -1) {
 		year, _ := strconv.Atoi(action[1] + action[2])
-		// 地名位置出现家人或接送等字眼时，无法确定说的是谁的经历。
-		if year < birthYear && !strings.ContainsAny(action[3], "我他她爸妈父母爷奶儿女孩孙哥弟姐妹接送带让没不") {
+		if year < birthYear && !strings.ContainsAny(action[3], unclearSubject) {
 			c.Concern = beforeBirth
 			return c
 		}
