@@ -14,15 +14,11 @@ import (
 func TestServiceSettings(t *testing.T) {
 	s := database(t)
 	code, _ := trial(t, s)
-	t.Setenv("LLM_PROTOCOL", "openai_chat")
-	t.Setenv("LLM_BASE_URL", "")
-	t.Setenv("LLM_MODEL", "原有模型")
-	t.Setenv("LLM_API_KEY", "legacy-model-key")
-	t.Setenv("DASHSCOPE_API_KEY", "legacy-speech-key")
-	t.Setenv("SPEECH_WS_URL", "")
-	t.Setenv("ASR_SILENCE_MS", "1800")
 	if err := s.loadServices(t.Context()); err != nil {
 		t.Fatal(err)
+	}
+	if s.model.key != "" || s.voice.key != "" || s.model.name != "" || s.model.protocol != "openai_chat" || s.voice.silence != 1200 {
+		t.Fatal("未在后台保存设置时应显示默认值且不启用任何服务")
 	}
 	h := s.routes()
 	login := url.Values{"username": {s.username}, "password": {s.password}}
@@ -33,24 +29,28 @@ func TestServiceSettings(t *testing.T) {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		html := w.Body.String()
-		if strings.Contains(html, "legacy-model-key") || strings.Contains(html, "legacy-speech-key") || strings.Contains(html, "new-secret") {
+		if strings.Contains(html, "sample-model-key") || strings.Contains(html, "sample-speech-key") || strings.Contains(html, "new-secret") {
 			t.Fatal("管理页回传了密钥")
 		}
 		return html
 	}
-	if !strings.Contains(overview(), "原有模型") || s.voice.silence != 1800 {
-		t.Fatal("升级后没有使用原环境配置")
-	}
 	const path = "/admin/services"
-	form := url.Values{"llm_protocol": {"openai_responses"}, "llm_model": {"新模型"}, "asr_silence_ms": {"1900"}, "tts_voice": {"新音色"}}
-	if w := adminForm(t, h, path, form, nil); w.Code != 303 {
+	first := url.Values{
+		"llm_model": {"原有模型"}, "llm_api_key": {"sample-model-key"},
+		"dashscope_api_key": {"sample-speech-key"}, "asr_silence_ms": {"1800"},
+	}
+	if w := adminForm(t, h, path, first, nil); w.Code != 303 {
 		t.Fatal("未登录也能修改配置")
 	}
+	if w := adminForm(t, h, path, first, cookie); w.Code != 204 || !strings.Contains(overview(), "原有模型") || s.voice.silence != 1800 {
+		t.Fatal("首次在后台保存的配置没有生效")
+	}
+	form := url.Values{"llm_protocol": {"openai_responses"}, "llm_model": {"新模型"}, "asr_silence_ms": {"1900"}, "tts_voice": {"新音色"}}
 	if w := adminForm(t, h, path, form, cookie); w.Code != 204 {
 		t.Fatal(w.Body)
 	}
 	saved := s.currentServices()
-	if saved.model.key != "legacy-model-key" || saved.voice.key != "legacy-speech-key" ||
+	if saved.model.key != "sample-model-key" || saved.voice.key != "sample-speech-key" ||
 		saved.voice.silence != 1900 || saved.voice.voice != "新音色" || !strings.Contains(overview(), "新模型") {
 		t.Fatal("保存新设置时丢失了留空的密钥或没有即时刷新")
 	}
@@ -66,9 +66,8 @@ func TestServiceSettings(t *testing.T) {
 		}
 	}
 	restart := &server{db: s.db}
-	t.Setenv("LLM_PROTOCOL", "旧变量已过期")
 	if err := restart.loadServices(t.Context()); err != nil || restart.currentServices() != saved {
-		t.Fatalf("重启后误用旧环境或错误设置 %v", err)
+		t.Fatalf("重启后没有使用后台保存的设置 %v", err)
 	}
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer new-secret" || r.URL.Path != "/v1/chat/completions" {
@@ -98,37 +97,17 @@ func TestServiceSettings(t *testing.T) {
 	if w := adminForm(t, h, path, form, cookie); w.Code != 204 {
 		t.Fatal(w.Body)
 	}
-	t.Setenv("LLM_PROTOCOL", "openai_chat")
 	if err := restart.loadServices(t.Context()); err != nil || restart.model.key != "" || restart.voice.key != "" {
 		t.Fatal("已清除的密钥在重启后重新启用")
-	}
-}
-
-func TestInvalidLegacyService(t *testing.T) {
-	s := database(t)
-	t.Setenv("ADMIN_USERNAME", "管理员")
-	t.Setenv("ADMIN_PASSWORD", "temporary")
-	t.Setenv("ASR_SILENCE_MS", "100")
-	t.Setenv("LLM_PROTOCOL", "anthropic_messages")
-	t.Setenv("LLM_BASE_URL", "")
-	t.Setenv("LLM_MODEL", "模型")
-	t.Setenv("LLM_API_KEY", "test-key")
-	t.Setenv("DASHSCOPE_API_KEY", "voice-key")
-	if _, err := settings(); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.loadServices(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if s.model.key == "" || s.model.rootURL() != "https://api.anthropic.com/v1" || s.voice.key != "" || s.notice == "" {
-		t.Fatal("旧语音配置不合法时应保留文字服务，并在后台提示")
 	}
 }
 
 func TestWaitingForServices(t *testing.T) {
 	s := database(t)
 	code, _ := trial(t, s)
-	s.changed = make(chan struct{})
+	if err := s.loadServices(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	h := s.routes()
 	request(t, h, "", "GET", "/api/books/services", nil, 401)
 	done := make(chan *httptest.ResponseRecorder, 1)

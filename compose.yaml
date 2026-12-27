@@ -10,10 +10,6 @@ services:
     ports:
       # BIND_ADDRESS 指定宿主机监听地址，HTTP_PORT 指定端口。默认仅供本机或本机反向代理访问。
       - "${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8080}:8080"
-    # 兼容旧部署的 .env。新部署可直接在管理后台配置访谈服务。
-    env_file:
-      - path: .env
-        required: false
     environment:
       # Web 管理员用户名。
       ADMIN_USERNAME: ${ADMIN_USERNAME:?请设置 ADMIN_USERNAME}
@@ -25,18 +21,6 @@ services:
       PGUSER: postgres
       # 复用数据库初始化密码，避免另填一套连接信息。
       PGPASSWORD: ${POSTGRES_PASSWORD:?请设置 POSTGRES_PASSWORD}
-
-      # 以下仅为旧版兼容参数。第一次在“访谈服务”保存后，数据库里的设置优先，重启也不会再读取下列参数。
-      # LLM_PROTOCOL: ${LLM_PROTOCOL:-openai_chat}  # 文字和图片协议，可选 openai_chat、openai_responses、anthropic_messages。
-      # LLM_BASE_URL: ${LLM_BASE_URL:-}            # 服务根地址，含版本路径，不含具体接口名。留空使用协议对应的官方地址。
-      # LLM_MODEL: ${LLM_MODEL:-}                  # 访谈与写稿使用的模型名，看图需支持多模态。
-      # LLM_API_KEY: ${LLM_API_KEY:-}              # 与模型名一起填写，启用 AI 访谈、整理和写稿。
-      # DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}  # 百炼语音密钥。单独配置可语音输入，同时配文字模型可通话。
-      # SPEECH_WS_URL: ${SPEECH_WS_URL:-wss://dashscope.aliyuncs.com/api-ws/v1/realtime}  # 语音服务地址，需匹配密钥地域。
-      # ASR_MODEL: ${ASR_MODEL:-qwen3-asr-flash-realtime}  # 实时语音识别模型。
-      # ASR_SILENCE_MS: ${ASR_SILENCE_MS:-1200}           # 停顿多久算讲完一句，单位毫秒，范围 200 到 6000。
-      # TTS_MODEL: ${TTS_MODEL:-qwen3-tts-flash-realtime}  # 实时语音合成模型。
-      # TTS_VOICE: ${TTS_VOICE:-Cherry}                    # 采访者的合成音色。
 
   db:
     image: postgres:18-alpine

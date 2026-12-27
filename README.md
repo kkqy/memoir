@@ -25,13 +25,13 @@
 
 ## 启动服务
 
-准备 Docker 和支持可选 `env_file` 的 [Compose 2.24 或更新版本](https://docs.docker.com/compose/how-tos/environment-variables/set-environment-variables/)。把 [compose.yaml](compose.yaml) 与 [.env.example](.env.example) 放在同一目录。
+准备 Docker 和 Docker Compose，把 [compose.yaml](compose.yaml) 与 [.env.example](.env.example) 放在同一目录。
 
 ```sh
 cp .env.example .env
 ```
 
-只需填好 `.env` 中前三项。含有 `$`、空格、`#` 的值可用单引号包住。不要把真实的 `.env` 提交到仓库。
+只需填好 `.env` 中前三项。另有三个可选项，分别用 `MEMOIR_TAG` 选择镜像版本、`BIND_ADDRESS` 指定监听地址、`HTTP_PORT` 指定宿主机端口。含有 `$`、空格、`#` 的值可用单引号包住。不要把真实的 `.env` 提交到仓库。
 
 | 必填项 | 用途 |
 | --- | --- |
@@ -90,14 +90,14 @@ MEMOIR_TAG=local docker compose up -d --pull never
 
 ### 已经部署过的实例
 
-保留原来的 `.env` 和数据目录，在部署目录更新后端镜像。若设置了固定的 `MEMOIR_TAG`，先将其更新到包含此功能的版本。
+保留原数据目录和管理员、数据库凭据，使用新版 [compose.yaml](compose.yaml)。如有自定义端口或挂载路径，请保留原值。若设置了固定的 `MEMOIR_TAG`，请先更新版本。
 
 ```sh
 docker compose pull memoir
 docker compose up -d --no-deps memoir
 ```
 
-第一次在后台保存前，服务沿用旧版的模型和语音环境变量。确认配置后点一次“保存配置”，整套参数和密钥一起写入 PostgreSQL。之后可从旧 `.env` 移除这些模型与语音变量，重启也不会覆盖后台设置。管理员账号、数据库连接、端口和镜像版本继续由部署环境管理。
+文字、图片和语音服务只使用管理后台保存的设置。已保存到 PostgreSQL 的配置继续生效。若从未在后台保存过，请在“访谈服务 → 调整配置”中填写并保存。确认服务可用后，可从 `.env` 删除模型和语音参数。
 
 Android 0.2.1 起，在新版服务端登录后，前台聊天页会跟随设置显示或收起语音和通话入口。旧版客户端可以重新打开应用获取最新状态。
 

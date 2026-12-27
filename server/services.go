@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -27,8 +26,8 @@ func (s *server) currentServices() services {
 	return s.services
 }
 
-func readServices(get func(string) string) services {
-	value := func(name string) string { return strings.TrimSpace(get(name)) }
+func servicesFromForm(form url.Values) services {
+	value := func(name string) string { return strings.TrimSpace(form.Get(name)) }
 	silence, _ := strconv.Atoi(cmp.Or(value("asr_silence_ms"), "1200"))
 	return services{
 		model: textModel{
@@ -96,13 +95,12 @@ func (s *server) loadServices(ctx context.Context) error {
 		FROM interview_services WHERE singleton`).Scan(
 		&c.model.protocol, &c.model.baseURL, &c.model.name, &c.model.key,
 		&c.voice.key, &c.voice.endpoint, &c.voice.asr, &c.voice.silence, &c.voice.tts, &c.voice.voice)
+	defaults := servicesFromForm(nil)
 	if errors.Is(err, pgx.ErrNoRows) {
-		// 未在后台保存过的旧部署仍读取原来的环境变量。主动清空密钥后不会重新启用。
-		c = readServices(func(name string) string { return os.Getenv(strings.ToUpper(name)) })
+		c = defaults
 	} else if err != nil {
 		return err
 	}
-	defaults := readServices(func(string) string { return "" })
 	if err := c.model.check(); err != nil {
 		c.notice = "文字服务暂未启用。" + err.Error()
 		c.model = defaults.model
@@ -122,7 +120,7 @@ func (s *server) saveServices(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "无法读取设置，请重新提交。")
 		return
 	}
-	c := readServices(r.PostForm.Get)
+	c := servicesFromForm(r.PostForm)
 	s.serviceMu.Lock()
 	defer s.serviceMu.Unlock()
 	if r.PostForm.Get("clear_llm_key") != "" {

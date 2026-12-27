@@ -1,4 +1,4 @@
--- 全站共用一份访谈服务设置。首次在后台保存前，兼容旧部署的环境变量。
+-- 全站共用一份访谈服务设置。首次在后台保存前，文字和语音服务均未启用。
 CREATE TABLE IF NOT EXISTS interview_services (
     singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
     llm_protocol text NOT NULL,
