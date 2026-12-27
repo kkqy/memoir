@@ -12,14 +12,17 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
-
-	"github.com/jackc/pgx/v5"
 )
 
 //go:embed web/admin.html
 var adminHTML string
 
 var adminPage = template.Must(template.New("admin").Parse(adminHTML))
+
+//go:embed web/progress.html
+var progressHTML string
+
+var progressPage = template.Must(adminPage.New("progress").Parse(progressHTML))
 
 //go:embed web/join.html
 var joinHTML string
@@ -94,20 +97,11 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/admin/", http.StatusSeeOther)
 }
 
-type narrator struct {
-	ID     int64
-	Alias  string
-	Active bool
-	Books  int
-	Date   string
-}
-
 type adminData struct {
 	LoggedIn                                      bool
 	Username, Error, Code, Alias, Model, ASR, TTS string
 	SampleLine, SampleNotes                       string
-	People                                        []narrator
-	Active, Books                                 int
+	Progress                                      adminProgress
 	SettingsNotice                                string
 	Settings                                      struct {
 		Protocol, BaseURL, Model, SpeechURL, ASR, TTS, Voice string
@@ -139,24 +133,9 @@ func (s *server) renderAdmin(w http.ResponseWriter, r *http.Request, d adminData
 				d.TTS = c.voice.tts
 			}
 		}
-		rows, err := s.db.Query(r.Context(), `
-			SELECT n.id, n.alias, n.active, count(b.id), to_char(n.created_at, 'YYYY.MM.DD')
-			FROM narrators n LEFT JOIN books b ON b.narrator_id=n.id
-			GROUP BY n.id ORDER BY n.id DESC`)
-		if err != nil {
+		if err := s.loadProgress(r.Context(), &d.Progress); err != nil {
 			internalError(w, err)
 			return
-		}
-		d.People, err = pgx.CollectRows(rows, pgx.RowToStructByPos[narrator])
-		if err != nil {
-			internalError(w, err)
-			return
-		}
-		for _, p := range d.People {
-			if p.Active {
-				d.Active++
-			}
-			d.Books += p.Books
 		}
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

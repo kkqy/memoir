@@ -56,6 +56,7 @@ func (s *server) routes() http.Handler {
 		fmt.Fprintln(w, "ok")
 	})
 	mux.HandleFunc("GET /admin/{$}", s.dashboard)
+	mux.HandleFunc("GET /admin/progress", s.admin(s.refreshProgress))
 	mux.HandleFunc("POST /admin/login", s.login)
 	mux.HandleFunc("POST /admin/logout", s.logout)
 	mux.HandleFunc("POST /admin/services", s.admin(s.saveServices))

@@ -73,37 +73,46 @@ main {padding:38px 0 64px}
 .heading {margin-bottom:24px}
 
 /* 讲述者 */
-.stats {position:relative; isolation:isolate; overflow:hidden; background:#faf3e7; display:grid; grid-template-columns:repeat(3,21%); padding:27px 0; border-radius:16px; margin-bottom:25px}
-.stats .landscape {height:calc(100% + 13px); bottom:-13px; width:min(42%,392px); mask-image:linear-gradient(to right,transparent,#000 38%); z-index:-1}
-.stats>div {padding-left:clamp(24px,3vw,48px)}
+#progress-error {margin-bottom:16px}
+#updated {font-size:13px; font-variant-numeric:tabular-nums}
+.stats {position:relative; isolation:isolate; overflow:hidden; background:#faf3e7; display:grid; grid-template-columns:repeat(4,18%); padding:24px 0; border-radius:16px; margin-bottom:24px}
+.stats .landscape {height:100%; width:33%; mask-image:linear-gradient(to right,transparent,#000 38%); z-index:-1}
+.stats>div {padding:0 8px 0 clamp(18px,2.5vw,34px); color:#6d6053; font-size:13px; overflow-wrap:anywhere}
 .stats>div+div {border-left:1px solid #e6dacb}
 .stat-label {font-size:14px; color:#59594f; gap:8px}
 .stat-label .icon {color:#996442}
-.stats b {font:550 34px/1.2 system-ui,sans-serif; display:block; margin-top:6px; font-variant-numeric:lining-nums tabular-nums}
+.stats b {font:550 32px/1.2 system-ui,sans-serif; color:var(--ink); display:block; margin:5px 0; font-variant-numeric:lining-nums tabular-nums}
+.stats small {font:400 14px/1.4 system-ui,sans-serif; color:#65594c; margin-left:6px}
 .panel {background:white; border:1px solid var(--line); border-radius:15px; box-shadow:0 2px 4px #283f5104}
 .tools {padding:17px 24px}
 .filters {display:flex; gap:4px; padding:3px; background:#f3f4f2; border-radius:10px}
 .filters button {font-size:14px; color:var(--muted); background:transparent; padding:5px 17px; min-height:36px; border:1px solid transparent; border-radius:7px; white-space:nowrap}
 .filters button:hover {color:var(--ink)}
 .filters button[aria-pressed=true] {background:white; color:var(--ink); border-color:var(--line); box-shadow:0 1px 3px #32413d0e}
-.search {width:min(32%,275px); margin:0}
+.lookup {width:min(50%,392px)}
+.search {flex:1; min-width:0; margin:0}
 .search input {padding:8px 12px 8px 42px; font-size:14px; border-color:#dce0df}
 table {border-collapse:collapse; width:100%; table-layout:fixed; text-align:left; font-size:14px; font-variant-numeric:tabular-nums}
 th,td {padding:11px 8px; border-top:1px solid #eceeec}
 th {background:#fafaf8; color:var(--muted); font-size:13px; font-weight:500}
-th:first-child,td:first-child {width:31%; padding-left:26px}
-th:last-child,td:last-child {width:13%; text-align:right; padding-right:26px}
+th:first-child,td:first-child {width:27%; padding-left:26px}
+th:last-child,td:last-child {width:173px; text-align:right; padding-right:26px}
 tbody tr:hover {background:#fdfcf9}
 .identity {gap:12px; font-size:15px; font-weight:550; overflow-wrap:anywhere}
 .avatar {display:grid; place-items:center; flex:none; width:36px; height:36px; background:#f9e9d9; color:#965526; border-radius:50%; font:600 17px/1 var(--serif)}
 tr:nth-child(4n+2) .avatar {color:#366455; background:#dfefe9}
 tr:nth-child(4n+3) .avatar {color:#475f7b; background:#e7edf7}
 tr:nth-child(4n+4) .avatar {color:#785775; background:#f4e9f2}
-.date,.books {color:var(--muted)}
+.last {display:block; color:var(--muted); font-size:12px; font-weight:400; margin-top:2px}
+.count {overflow-wrap:anywhere}
+.count span {display:none}
+.pending {color:var(--accent); font-weight:600}
 .badge {display:inline-flex; align-items:center; gap:7px; color:var(--muted); background:#f0f2f3; border-radius:20px; padding:3px 11px; font-size:13px; white-space:nowrap}
 .badge::before {content:""; background:#899397; width:6px; height:6px; border-radius:50%}
 .badge.on {background:var(--tint); color:var(--jade)}
 .badge.on::before {background:#389779}
+.actions form {display:inline-block}
+.inspect {color:var(--jade); white-space:nowrap}
 .access {margin-right:-9px; gap:5px; white-space:nowrap}
 .access .icon {width:16px}
 .access[value=disable]:hover {color:var(--error); background:#fdf2eb}
@@ -126,6 +135,32 @@ dialog .muted {margin-top:9px}
 #copy {width:100%; margin-top:10px}
 #copied:not(:empty) {text-align:center; color:var(--jade); margin-top:10px}
 #link {font-size:14px; margin-top:10px}
+
+/* 讲述者的素材与书稿进度 */
+.progress-detail {width:min(510px,94%); font-size:14px; font-variant-numeric:tabular-nums}
+.progress-detail h3,.progress-detail dl,.progress-detail dd {margin:0}
+.progress-detail h3 {font-size:16px; font-weight:600}
+.progress-detail .row {margin-bottom:0}
+.progress-detail .muted,.materials p,.materials .row span {color:var(--muted); font-weight:400; font-size:13px}
+#detail-body>.muted {margin:4px 0 18px}
+.progress-detail #detail-error {margin-top:12px}
+.materials {background:#fbf5eb; border-radius:12px; padding:16px 18px}
+.materials dl {display:grid; grid-template-columns:repeat(3,1fr); margin:14px 0}
+.materials dl>div {text-align:center}
+.materials dl>div+div {border-left:1px solid #e9dece}
+.materials dt {display:flex; align-items:center; justify-content:center; gap:6px; color:#6d543e; font-size:13px}
+.materials .icon {width:16px}
+.materials dd {font-size:18px; font-weight:600; margin-top:3px}
+.materials p {border-top:1px solid #eadfcd; padding-top:10px}
+.progress-detail .review {margin:16px 0}
+.review div {display:grid; grid-template-columns:104px 1fr; padding-block:6px}
+.review dd {display:flex; gap:6px; align-items:center; justify-content:space-between; font-weight:600}
+.review span {font-size:13px; font-weight:400; color:var(--muted)}
+.drafts {border-top:1px solid var(--line); padding-top:18px}
+.drafts h3 {margin-bottom:5px}
+.volume {padding:13px 16px; border-radius:10px; margin-top:12px; background:var(--paper)}
+.volume .row span {color:var(--jade)}
+.volume .muted {margin:1px 0 6px}
 
 /* 访谈服务 */
 .service-layout {display:grid; grid-template-columns:minmax(280px,34%) minmax(0,1fr); gap:24px; align-items:start}
@@ -169,8 +204,18 @@ audio {display:block; width:100%; margin:10px 0}
   header>div,main {width:93%}
   .brand span {display:none}
   .cover .brand span {display:block}
-  .stats {grid-template-columns:repeat(3,22%)}
-  .stats .landscape {width:40%}
+  .stats {grid-template-columns:repeat(4,21%)}
+  .stats .landscape {width:21%; mask-image:linear-gradient(to right,transparent,#000 45%)}
+  .stats b {font-size:27px}
+  th,td {padding-inline:4px}
+  th:first-child,td:first-child {width:26%; padding-left:16px}
+  th:nth-child(3) {width:76px}
+  th:last-child,td:last-child {width:136px; padding-right:16px}
+  .actions button {padding-inline:6px}
+  .access .icon {display:none}
+  .identity {gap:8px}
+  .identity .avatar {width:30px; height:30px}
+  .status .badge {padding-inline:7px}
   .service-layout {gap:16px}
   .service-layout .panel {padding:20px}
 }
@@ -197,32 +242,37 @@ audio {display:block; width:100%; margin:10px 0}
   h1 {font-size:24px}
   .heading {margin-bottom:18px}
   .heading button,.heading .action {padding:8px 13px; font-size:14px; gap:5px}
-  .stats {grid-template-columns:repeat(3,1fr); padding:19px 0 58px; margin-bottom:18px}
+  .management {gap:3px}
+  .heading #refresh {width:44px; padding:0}
+  #refresh span,#updated {display:none}
+  .stats {grid-template-columns:repeat(2,1fr); row-gap:16px; padding:18px 0 54px; margin-bottom:18px}
   .stats .landscape {width:100%; height:68px; bottom:0; mask-image:linear-gradient(to top,#000 30%,transparent 90%)}
-  .stats>div {padding:0; text-align:center}
-  .stat-label {justify-content:center; gap:5px; font-size:13px}
+  .stats>div {padding:0 5px 0 19px; font-size:12px}
+  .stats>div:nth-of-type(odd) {border:none}
+  .stat-label {gap:5px; font-size:13px}
   .stat-label .icon {width:16px}
-  .stats b {font-size:30px; margin-top:3px}
+  .stats b {font-size:25px; margin:2px 0}
   .tools {flex-direction:column-reverse; padding:15px; gap:12px}
-  .search,.filters {width:100%}
+  .lookup,.filters {width:100%}
+  .lookup {flex-direction:row-reverse; gap:6px}
+  .lookup .inspect {margin:0; padding-inline:4px; gap:4px}
   .search input {font-size:16px}
   .filters button {flex:1; padding:4px; min-height:44px}
   thead {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
   table,tbody {display:block}
-  tr {display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:3px 9px; border-top:1px solid var(--line); padding:13px 15px}
+  tr {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); align-items:center; border-top:1px solid var(--line); padding:15px 15px 3px}
   td,td:first-child,td:last-child {width:auto; padding:0; border:none}
-  td:first-child {grid-column:1/3}
+  td:first-child {grid-column:1/4}
   .identity {gap:9px}
   .avatar {width:29px; height:29px; font-size:15px}
-  .date,.books {font-size:12px; grid-row:2; padding-top:2px}
-  .date {padding-left:38px}
-  .date::after {content:" 加入"}
-  .books::before {content:"·"; margin-right:8px}
-  .status {grid-row:1; grid-column:3; text-align:right}
+  .count {padding:12px 0 8px; font-size:14px; text-align:center}
+  .count span {display:block; font-size:12px; margin-bottom:1px; font-weight:400; color:var(--muted)}
+  .status {grid-row:1; grid-column:4; text-align:right}
   .badge {font-size:12px; padding:2px 8px; gap:5px}
-  td:last-child {grid-column:3; grid-row:2}
-  .access {font-size:13px; margin-block:-10px; gap:4px}
-  .access .icon {width:14px}
+  td.actions {grid-column:1/-1; display:flex; align-items:center; justify-content:space-between}
+  .access,.inspect {font-size:14px; gap:5px}
+  .inspect {margin-left:-5px}
+  .access .icon {display:block; width:14px}
   .service-layout,#service-form .service-layout {grid-template-columns:100%}
   .config-item {padding:10px 0}
   .sample {padding:15px; margin:14px 0}
@@ -232,12 +282,17 @@ audio {display:block; width:100%; margin:10px 0}
   .save-actions button {flex:1}
   #start {width:100%}
   dialog {padding:20px}
+  .progress-detail {padding:18px}
+  .review div {grid-template-columns:83px 1fr}
+  .review span {font-size:12px}
+  .materials,.volume {padding:12px}
 }
 @media(max-width:365px) {
   .brand span {display:none}
   #invite {font-size:15px}
-  .date {padding-left:0}
-  .stat-label .icon {display:none}
+  .stats>div {padding-left:13px}
+  .materials .row,.review dd {flex-wrap:wrap; gap:3px}
+  .management .primary .icon {display:none}
   .heading button {padding-inline:10px}
 }
 @media(prefers-reduced-motion:reduce) {button,a {transition:none}}
@@ -323,6 +378,8 @@ audio {display:block; width:100%; margin:10px 0}
   <g id="people"><circle cx="9" cy="8" r="4"/><path d="M2 20v-1a7 5 0 0 1 14 0v1M16 4a4 4 0 0 1 0 8m2 2q4 1 4 6"/></g>
   <g id="wave"><path d="M3 10v4M7.5 6v12M12 2v20M16.5 7v10M21 10v4"/></g>
   <g id="chat"><path d="M6 19l-3 3V6q0 -3 3 -3h12q3 0 3 3v10q0 3 -3 3ZM8 9h8M8 13h6"/></g>
+  <g id="stack"><path d="M2 7l10-5 10 5-10 5L2 7ZM2 12l10 5 10-5M2 17l10 5 10-5"/></g>
+  <g id="photo"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m5 19 6-6 3 3 3-3 4 4"/></g>
   <g id="book"><path d="M12 6Q8 3 2 4v15q6 -1 10 2 4 -3 10 -2V4q-6 -1 -10 2v15"/></g>
   <g id="check"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5 -6"/></g>
   <g id="play"><path d="M6 4v16l13 -8Z"/></g>
@@ -378,55 +435,17 @@ document.getElementById('show-password').onclick=function(){
 <section id="directory">
   <div class="row heading">
     <h1>讲述者管理</h1>
-    <button class="primary" id="new"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg>邀请讲述者</button>
-  </div>
-  <section class="stats" aria-label="试访概况">
-    {{template "landscape"}}
-    <div><span class="stat-label">{{template "icon" "people"}}讲述者</span><b>{{len .People}}</b></div>
-    <div><span class="stat-label">{{template "icon" "check"}}已启用</span><b>{{.Active}}</b></div>
-    <div><span class="stat-label">{{template "icon" "book"}}回忆录</span><b>{{.Books}}</b></div>
-  </section>
-  <section class="panel" aria-label="讲述者名单">
-    {{if .People}}
-    <div class="tools row">
-      <div class="filters" role="group" aria-label="访问状态">
-        <button value="" aria-pressed="true">全部</button>
-        <button value="on" aria-pressed="false">已启用</button>
-        <button value="off" aria-pressed="false">已暂停</button>
-      </div>
-      <label class="search field">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16l5 5"/></svg>
-        <input type="search" placeholder="搜索讲述者" aria-label="搜索讲述者">
-      </label>
+    <div class="row management">
+      <span class="muted" id="updated"></span>
+      <button class="bare" id="refresh" aria-label="刷新进度">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8.2 8.2 0 1 0-1.5 7M20 4v6h-6"/></svg><span>刷新</span>
+      </button>
+      <button class="primary" id="new"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M12 4v16"/></svg>邀请讲述者</button>
     </div>
-    <table aria-label="讲述者访问权限">
-      <thead><tr><th>讲述者</th><th>加入日期</th><th>回忆录</th><th>访问状态</th><th>操作</th></tr></thead>
-      <tbody>
-        {{range .People}}
-        <tr data-access="{{if .Active}}on{{else}}off{{end}}">
-          <td><div class="identity"><span class="avatar" aria-hidden="true">{{printf "%.1s" .Alias}}</span><span class="name">{{.Alias}}</span></div></td>
-          <td class="date">{{.Date}}</td>
-          <td class="books">{{.Books}} 本</td>
-          <td class="status">{{if .Active}}<span class="badge on">已启用</span>{{else}}<span class="badge">已暂停</span>{{end}}</td>
-          <td><form action="/admin/narrators/{{.ID}}/access" method="post">
-            {{if .Active}}
-            <button name="access" value="disable" class="bare access" aria-label="暂停 {{.Alias}} 的访问">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="2.5"/></svg>暂停
-            </button>
-            {{else}}
-            <button name="access" value="enable" class="bare access" aria-label="恢复 {{.Alias}} 的访问">{{template "icon" "play"}}恢复</button>
-            {{end}}
-          </form></td>
-        </tr>
-        {{end}}
-      </tbody>
-    </table>
-    <div id="no-results" class="empty" role="status" hidden>没找到符合条件的讲述者</div>
-    {{else}}
-    <div class="empty">{{template "icon" "book"}}<strong>还没有讲述者</strong>点击“邀请讲述者”，为第一位讲述者生成试访码。</div>
-    {{end}}
-  </section>
-  <p class="privacy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6q0 7 8 11 8 -4 8 -11V5ZM9 12l2 2 4 -5"/></svg>后台只显示参与情况，无法查看访谈、照片和书稿。</p>
+  </div>
+  <p class="error" id="progress-error" role="alert" hidden></p>
+  <div id="progress">{{template "progress" .Progress}}</div>
+  <p class="privacy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6q0 7 8 11 8 -4 8 -11V5ZM9 12l2 2 4 -5"/></svg>只显示进度统计，无法查看聊天内容、照片和书稿正文。</p>
 </section>
 <section id="interview" hidden>
   <div class="row heading">
@@ -539,6 +558,15 @@ document.getElementById('show-password').onclick=function(){
 </form>
 </main>
 
+<dialog class="progress-detail" id="detail" aria-labelledby="detail-title">
+  <div class="row">
+    <h2 id="detail-title"></h2>
+    <form method="dialog"><button class="bare" aria-label="关闭">{{template "icon" "cross"}}</button></form>
+  </div>
+  <div id="detail-body"></div>
+  <p class="error" id="detail-error" role="alert" hidden>刷新失败，当前显示上次的数据。</p>
+</dialog>
+
 <dialog id="invitation" aria-labelledby="invite-title">
   <div class="row">
     <h2 id="invite-title">{{if .Code}}已为 {{.Alias}} 开通试访{{else}}邀请讲述者{{end}}</h2>
@@ -604,6 +632,7 @@ function showPage(){
 }
 window.onhashchange=()=>{
   showPage();
+  if(!directory.hidden) refreshProgress();
   window.scrollTo(0,0);
 };
 showPage();
@@ -634,31 +663,98 @@ settings.onsubmit=async(event)=>{
   settingsError.scrollIntoView({block:'nearest'});
 };
 
-{{if .People}}
-const search=document.querySelector('.search input');
-const filters=document.querySelectorAll('.filters button');
-const rows=document.querySelectorAll('tbody tr');
-function filterRows(){
-  const query=search.value.trim().toLowerCase();
-  const status=document.querySelector('.filters [aria-pressed=true]').value;
-  let visible=0;
-  for(const row of rows){
-    const name=row.querySelector('.name').textContent.toLowerCase();
-    row.hidden=(status!=='' && row.dataset.access!==status) || !name.includes(query);
-    if(!row.hidden) visible++;
-  }
-  document.getElementById('no-results').hidden=visible!==0;
-}
-for(const button of filters){
-  button.onclick=()=>{
-    for(const item of filters) item.setAttribute('aria-pressed',item===button);
-    filterRows();
-  };
-}
-search.oninput=filterRows;
-{{end}}
-
+const progress=document.getElementById('progress');
+const refresh=document.getElementById('refresh');
+const progressError=document.getElementById('progress-error');
+const detail=document.getElementById('detail');
+const detailError=document.getElementById('detail-error');
 const invitation=document.getElementById('invitation');
+function localDates(container){
+  for(const el of container.querySelectorAll('time')){
+    const date=new Date(el.dateTime);
+    const day=date.toLocaleDateString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit'}).replaceAll('/','.');
+    const hour=date.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
+    el.textContent=el.classList.contains('with-hour')?day+' '+hour:day;
+    if(el.closest('.last') && new Date().getFullYear()===date.getFullYear()){
+      el.title=el.textContent;
+      el.textContent=day.slice(5)+' '+hour;
+    }
+  }
+}
+function fillDetail(){
+  const source=document.getElementById(detail.dataset.progress);
+  document.getElementById('detail-title').textContent=source.dataset.title;
+  document.getElementById('detail-body').replaceChildren(source.content.cloneNode(true));
+  localDates(detail);
+}
+function bindProgress(query='',status=''){
+  localDates(progress);
+  document.getElementById('updated').textContent='更新于 '+new Date().toLocaleTimeString('zh-CN',{hour12:false});
+  if(detail.open) fillDetail();
+  for(const button of progress.querySelectorAll('.inspect')){
+    button.onclick=()=>{
+      detail.dataset.progress=button.dataset.progress;
+      fillDetail();
+      detail.showModal();
+      detail.scrollTop=0;
+    };
+  }
+  const search=progress.querySelector('.search input');
+  if(!search) return;
+  const filters=progress.querySelectorAll('.filters button');
+  const rows=progress.querySelectorAll('tbody tr');
+  function filterRows(){
+    const name=search.value.trim().toLowerCase();
+    for(const item of filters) item.setAttribute('aria-pressed',item.value===status);
+    let visible=0;
+    for(const row of rows){
+      row.hidden=(status!=='' && row.dataset.access!==status) || !row.querySelector('.name').textContent.toLowerCase().includes(name);
+      if(!row.hidden) visible++;
+    }
+    document.getElementById('no-results').hidden=visible!==0;
+  }
+  for(const button of filters){
+    button.onclick=()=>{
+      status=button.value;
+      filterRows();
+    };
+  }
+  search.value=query;
+  search.oninput=filterRows;
+  filterRows();
+}
+bindProgress();
+
+async function refreshProgress(){
+  if(refresh.disabled || directory.hidden || document.hidden || invitation.open) return;
+  refresh.disabled=true;
+  try{
+    const response=await fetch('/admin/progress');
+    if(response.redirected){location.replace('/admin/');return}
+    if(!response.ok) throw new Error();
+    const html=await response.text();
+    const search=progress.querySelector('.search input');
+    const editing=search===document.activeElement;
+    const status=progress.querySelector('.filters [aria-pressed=true]')?.value;
+    progress.innerHTML=html;
+    bindProgress(search?.value,status);
+    if(editing){
+      const input=progress.querySelector('.search input');
+      input.focus({preventScroll:true});
+      input.setSelectionRange(search.selectionStart,search.selectionEnd);
+    }
+    detailError.hidden=progressError.hidden=true;
+  }catch{
+    progressError.textContent='进度刷新失败，当前显示上次的数据。请稍后重试。';
+    detailError.hidden=progressError.hidden=false;
+  }finally{
+    refresh.disabled=false;
+  }
+}
+refresh.onclick=refreshProgress;
+setInterval(refreshProgress,30000);
+document.addEventListener('visibilitychange',refreshProgress);
+
 document.getElementById('new').onclick=()=>invitation.showModal();
 {{if or .Code .Error}}invitation.showModal();{{end}}
 {{if .Code}}

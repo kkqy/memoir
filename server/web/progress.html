@@ -1,0 +1,127 @@
+{{define "day"}}<time datetime="{{.Format "2006-01-02T15:04:05Z07:00"}}">{{.Format "2006.01.02"}}</time>{{end}}
+{{define "last"}}{{if .}}<time class="with-hour" datetime="{{.Format "2006-01-02T15:04:05Z07:00"}}">{{.Format "2006.01.02 15:04"}}</time>{{else}}尚未讲述{{end}}{{end}}
+<section class="stats" aria-label="全站回忆录进度">
+  {{template "landscape"}}
+  <div>
+    <span class="stat-label">{{template "icon" "chat"}}聊天记录</span>
+    <b>{{.Total.Messages}}<small>条</small></b>
+    <span>含阿禾回复 {{.Total.Replies}} 条</span>
+  </div>
+  <div>
+    <span class="stat-label">{{template "icon" "stack"}}收到素材</span>
+    <b>{{.Total.Materials}}<small>条</small></b>
+    <span>近 7 天新增 {{.Total.Recent}} 条</span>
+  </div>
+  <div>
+    <span class="stat-label">{{template "icon" "check"}}已整理往事</span>
+    <b>{{.Total.Stories}}<small>段</small></b>
+    <span>另有 {{.Total.Pending}} 段待核对</span>
+  </div>
+  <div>
+    <span class="stat-label">{{template "icon" "book"}}已有书稿</span>
+    <b>{{.Total.Drafts}}<small>本</small></b>
+    <span>共 {{.Books}} 本回忆录</span>
+  </div>
+</section>
+<section class="panel" aria-label="讲述者名单">
+  {{if .People}}
+  <div class="tools row">
+    <div class="filters" role="group" aria-label="访问状态">
+      <button value="" aria-pressed="true">全部 {{len .People}}</button>
+      <button value="on" aria-pressed="false">已启用 {{.Active}}</button>
+      <button value="off" aria-pressed="false">已暂停 {{.Paused}}</button>
+    </div>
+    <div class="row lookup">
+      <button class="bare inspect" data-progress="overall" aria-controls="detail" aria-haspopup="dialog">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M6 16v-5m6 5V4m6 12V8"/></svg>全站汇总
+      </button>
+      <label class="search field">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16l5 5"/></svg>
+        <input type="search" placeholder="搜索讲述者" aria-label="搜索讲述者">
+      </label>
+    </div>
+  </div>
+  <table aria-label="讲述者进度与访问权限">
+    <thead><tr><th>讲述者</th><th>收到素材</th><th>已整理往事</th><th>待核对</th><th>书稿</th><th>访问状态</th><th>操作</th></tr></thead>
+    <tbody>
+      {{range .People}}
+      <tr data-access="{{if .Active}}on{{else}}off{{end}}">
+        <td>
+          <div class="identity">
+            <span class="avatar" aria-hidden="true">{{printf "%.1s" .Alias}}</span>
+            <div><span class="name">{{.Alias}}</span>
+              <span class="last">{{if .Total.Last}}最近讲述 {{end}}{{template "last" .Total.Last}}</span>
+            </div>
+          </div>
+        </td>
+        <td class="count"><span>素材</span>{{.Total.Materials}} 条</td>
+        <td class="count"><span>已整理</span>{{.Total.Stories}} 段</td>
+        <td class="count{{if .Total.Pending}} pending{{end}}"><span>待核对</span>{{.Total.Pending}} 段</td>
+        <td class="count"><span>书稿</span>{{if .Total.Characters}}{{.Total.Characters}} 字{{else}}暂无书稿{{end}}</td>
+        <td class="status">{{if .Active}}<span class="badge on">已启用</span>{{else}}<span class="badge">已暂停</span>{{end}}</td>
+        <td class="actions">
+          <button class="bare inspect" aria-haspopup="dialog" data-progress="person-{{.ID}}" aria-controls="detail" aria-label="查看{{.Alias}}的进度">看进度</button>
+          <form action="/admin/narrators/{{.ID}}/access" method="post">
+            {{if .Active}}
+            <button name="access" value="disable" class="bare access" aria-label="暂停 {{.Alias}} 的访问">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="2.5"/></svg>暂停
+            </button>
+            {{else}}
+            <button name="access" value="enable" class="bare access" aria-label="恢复 {{.Alias}} 的访问">{{template "icon" "play"}}恢复</button>
+            {{end}}
+          </form>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+  <div id="no-results" class="empty" role="status" hidden>没找到符合条件的讲述者</div>
+  {{else}}
+  <div class="empty">{{template "icon" "book"}}<strong>还没有讲述者</strong>点击“邀请讲述者”，为第一位讲述者生成试访码。</div>
+  {{end}}
+</section>
+{{define "counts"}}
+  <section class="materials">
+    <div class="row"><h3>收到素材 {{.Materials}} 条</h3><span>近 7 天新增 {{.Recent}} 条</span></div>
+    <dl>
+      <div><dt>{{template "icon" "chat"}}文字</dt><dd>{{.Texts}} 条</dd></div>
+      <div><dt>{{template "icon" "wave"}}语音</dt><dd>{{.Voices}} 条</dd></div>
+      <div><dt>{{template "icon" "photo"}}照片</dt><dd>{{.Photos}} 张</dd></div>
+    </dl>
+    <p>加上阿禾的 {{.Replies}} 条回复，共 {{.Messages}} 条聊天记录。</p>
+  </section>
+  <dl class="review">
+    <div><dt>已整理往事</dt><dd>{{.Stories}} 段<span>其中本人已确认 {{.Confirmed}} 段</span></dd></div>
+    <div><dt>待核对</dt><dd{{if .Pending}} class="pending"{{end}}>{{.Pending}} 段<span>暂不写进书里</span></dd></div>
+    <div><dt>已选素材</dt><dd>{{.Selected}} 条<span>本人选的摘录和照片</span></dd></div>
+  </dl>
+{{end}}
+<template id="overall" data-title="全站汇总">
+  <p class="muted">{{len .People}} 位讲述者　{{.Active}} 位已启用　{{.Paused}} 位已暂停</p>
+  {{template "counts" .Total}}
+  <section class="drafts">
+    <h3>回忆录 {{.Books}} 本</h3>
+    <p class="muted">已保存书稿 {{.Total.Drafts}} 本，正文共 {{.Total.Characters}} 字。</p>
+  </section>
+</template>
+{{range .People}}
+<template id="person-{{.ID}}" data-title="{{.Alias}}的进度">
+  <p class="muted">{{template "day" .Joined}} 加入　{{if .Total.Last}}最近讲述 {{end}}{{template "last" .Total.Last}}</p>
+  {{template "counts" .Total}}
+  <section class="drafts">
+    <h3>回忆录 {{len .Books}} 本</h3>
+    {{if .Books}}
+    <p class="muted">已保存书稿 {{.Total.Drafts}} 本，正文共 {{.Total.Characters}} 字。</p>
+    {{range .Books}}
+    <div class="volume">
+      <div class="row"><strong>第 {{.Number}} 本</strong><span>{{if .Characters}}书稿 {{.Characters}} 字{{else}}尚未保存书稿{{end}}</span></div>
+      <p class="muted">{{template "day" .Started}} 创建</p>
+      <p>素材 {{.Materials}} 条　已整理 {{.Stories}} 段　待核对 {{.Pending}} 段</p>
+    </div>
+    {{end}}
+    {{else}}
+    <p class="muted">还没有创建回忆录。</p>
+    {{end}}
+  </section>
+</template>
+{{end}}
