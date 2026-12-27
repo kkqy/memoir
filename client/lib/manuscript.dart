@@ -12,13 +12,13 @@ class Manuscript extends StatefulWidget {
     required this.book,
     required this.entries,
     required this.memories,
-    required this.ai,
+    required this.aiEnabled,
   });
 
   final MemoirApi api;
   final Json book;
   final List<Json> entries, memories;
-  final bool ai;
+  final bool Function() aiEnabled;
 
   @override
   State<Manuscript> createState() => _ManuscriptState();
@@ -251,7 +251,7 @@ class _ManuscriptState extends State<Manuscript> {
         ? 'draft'
         : 'memoir';
     var instruction = '';
-    if (!notes && book['draft'] != '' && widget.ai) {
+    if (!notes && book['draft'] != '' && widget.aiEnabled()) {
       final choice = await _chooseDraft(picked);
       if (choice == null || !mounted) return;
       (mode, instruction) = choice;
@@ -366,7 +366,7 @@ class _ManuscriptState extends State<Manuscript> {
       (Icons.note_alt_outlined, '我的笔记'),
       if (_materials.isNotEmpty) ...[
         (Icons.bookmark_border_rounded, '已选素材'),
-        if (widget.ai) ...[
+        if (widget.aiEnabled()) ...[
           (Icons.auto_stories_outlined, '用已选素材写稿'),
           (Icons.notes_rounded, '用已选素材整理笔记'),
         ],

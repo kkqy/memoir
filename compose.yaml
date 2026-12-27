@@ -10,7 +10,7 @@ services:
     ports:
       # BIND_ADDRESS 指定宿主机监听地址，HTTP_PORT 指定端口。默认仅供本机或本机反向代理访问。
       - "${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8080}:8080"
-    # .env 中可选的模型配置也会传给后端。只用系统环境变量提供必填项时可以没有此文件。
+    # 兼容旧部署的 .env。新部署可直接在管理后台配置访谈服务。
     env_file:
       - path: .env
         required: false
@@ -26,7 +26,7 @@ services:
       # 复用数据库初始化密码，避免另填一套连接信息。
       PGPASSWORD: ${POSTGRES_PASSWORD:?请设置 POSTGRES_PASSWORD}
 
-      # 下列参数写入 .env 即可，也可取消对应行注释以透传系统环境变量。
+      # 以下仅为旧版兼容参数。第一次在“访谈服务”保存后，数据库里的设置优先，重启也不会再读取下列参数。
       # LLM_PROTOCOL: ${LLM_PROTOCOL:-openai_chat}  # 文字和图片协议，可选 openai_chat、openai_responses、anthropic_messages。
       # LLM_BASE_URL: ${LLM_BASE_URL:-}            # 服务根地址，含版本路径，不含具体接口名。留空使用协议对应的官方地址。
       # LLM_MODEL: ${LLM_MODEL:-}                  # 访谈与写稿使用的模型名，看图需支持多模态。

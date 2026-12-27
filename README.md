@@ -17,7 +17,7 @@
 
 <img width="182" alt="登录" src="output/preview/登录.png"> <img width="182" alt="深色聊天" src="output/preview/深色聊天.png"> <img width="182" alt="语音通话" src="output/preview/通话.png"> <img width="182" alt="书稿" src="output/preview/书稿.png">
 
-管理网页可在[手机浏览器](output/preview/后台手机版.png)或桌面浏览器使用。可查看[服务试访](output/preview/服务试访.png)、[网页邀请](output/preview/邀请.png)与[手机收到邀请](output/preview/收到邀请.png)。
+管理网页可在[手机浏览器](output/preview/后台手机版.png)或桌面浏览器使用。可查看[调整配置](output/preview/访谈服务配置.png)、[服务试访](output/preview/服务试访.png)、[网页邀请](output/preview/邀请.png)与[手机收到邀请](output/preview/收到邀请.png)。
 
 ![管理员邀请讲述者、查看书籍数量、暂停或恢复访问](output/preview/管理后台.png)
 
@@ -60,38 +60,46 @@ MEMOIR_TAG=local docker compose up -d --pull never
 ```
 
 - 默认只绑定本机 `127.0.0.1:8080`。后台在 [管理入口](http://127.0.0.1:8080/admin/)，健康检查会实际连接数据库。对外试访建议通过反向代理提供 HTTPS，在同一域名转发邀请页 `/join/` 和 `/api/` 的 HTTP 与 WebSocket 升级请求，并保留 `Host` 和 `X-Forwarded-Proto`。将 `/admin/` 限制在管理网络内。
-- 唯一持久化挂载是 `./data/postgres:/var/lib/postgresql`，跟随 [PostgreSQL 18 官方镜像目录约定](https://github.com/docker-library/docs/blob/master/postgres/README.md)。书、笔记、照片和试访账户保存在此库。请备份数据库。第一次初始化后，单改环境变量不会修改数据库已有密码。
+- 唯一持久化挂载是 `./data/postgres:/var/lib/postgresql`，跟随 [PostgreSQL 18 官方镜像目录约定](https://github.com/docker-library/docs/blob/master/postgres/README.md)。数据库保存书稿、照片、试访账户和后台保存的服务配置。模型密钥以明文存在库中，请限制数据库及备份的访问权限。第一次初始化后，单改环境变量不会修改数据库已有密码。
 - 重启可用 `docker compose restart`。修改 `.env` 后使用 `docker compose up -d` 重建受影响的服务。退出后台或重建 Go 容器会结束管理员会话，讲述者的试访码保留。
 
 ## 配置 AI 和语音
 
-可选变量在两个模板内都有注释。用 `.env` 时只需取消其中要用的行并填写，Compose 文件无需再改。若直接使用宿主机环境变量，可取消 `compose.yaml` 对应的可选变量注释。`BIND_ADDRESS`、`HTTP_PORT`、`MEMOIR_TAG` 由 Compose 自己读取。
+登录管理后台，打开 **访谈服务 → 调整配置**，填写要用的服务，再点“保存配置”。可查看[桌面版](output/preview/访谈服务配置.png)和[手机版](output/preview/访谈服务配置手机版.png)。新消息、写稿、试访和新接通的电话立即用新设置，已经接通的电话沿用原来的设置直到挂断。切换模型无需重启容器或重打 APK。
 
-| 使用方式 | 在三项必填值之外增加什么 |
+| 使用方式 | 在管理后台填写什么 |
 | --- | --- |
 | 自己记录、按原话整理往事、选照片、编辑与导出 | 无 |
-| 和阿禾聊天、看图、梳理往事与写稿 | `LLM_MODEL` 与 `LLM_API_KEY`。使用兼容服务时设置 `LLM_BASE_URL`，按需指定 `LLM_PROTOCOL` |
-| 听写后校对并发送 | `DASHSCOPE_API_KEY`，建议配置 `SPEECH_WS_URL` |
+| 和阿禾聊天、看图、梳理往事与写稿 | 在“文字与图片”中选择协议，填写模型名称和密钥。使用兼容服务时填写服务地址，看图要选支持图片的模型 |
+| 听写后校对并发送 | 在“语音服务”中填写百炼密钥，确认服务地址与密钥所在地域匹配 |
 | 可插话的应用内通话 | 同时打开文字模型和语音服务 |
 
-| `LLM_PROTOCOL` | 默认 `LLM_BASE_URL` | 由服务自动追加的路径 |
+| 接口协议 | 留空时使用的服务地址 | 由服务自动追加的路径 |
 | --- | --- | --- |
-| `openai_chat`（默认） | `https://api.openai.com/v1` | `/chat/completions` |
-| `openai_responses` | `https://api.openai.com/v1` | `/responses` |
-| `anthropic_messages` | `https://api.anthropic.com/v1` | `/messages` |
+| OpenAI Chat Completions（默认） | `https://api.openai.com/v1` | `/chat/completions` |
+| OpenAI Responses | `https://api.openai.com/v1` | `/responses` |
+| Anthropic Messages | `https://api.anthropic.com/v1` | `/messages` |
 
-若文字和语音均用百炼北京地域，可参考下方片段。替换业务空间 ID、模型名和密钥。请按[百炼服务地址](https://help.aliyun.com/zh/model-studio/regions)和[兼容接口说明](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope)核对所在地域。看图需要支持图像输入的模型。两项密钥即使用同一个值，也要分别填写。
+语音识别默认使用 `qwen3-asr-flash-realtime`，合成使用 `qwen3-tts-flash-realtime`，音色为 `Cherry`。断句停顿默认 1200 毫秒，可调到 200 至 6000 毫秒。讲述者常停下来想事情时，可以适当调大。
 
-```dotenv
-LLM_PROTOCOL=openai_chat
-LLM_BASE_URL=https://WORKSPACE_ID.cn-beijing.maas.aliyuncs.com/compatible-mode/v1
-LLM_MODEL=替换成已开通的多模态模型名
-LLM_API_KEY=替换成文字模型密钥
-DASHSCOPE_API_KEY=替换成语音密钥
-SPEECH_WS_URL=wss://WORKSPACE_ID.cn-beijing.maas.aliyuncs.com/api-ws/v1/realtime
-```
+若使用百炼北京地域，文字选 OpenAI Chat Completions，地址示例为 `https://WORKSPACE_ID.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`，语音地址示例为 `wss://WORKSPACE_ID.cn-beijing.maas.aliyuncs.com/api-ws/v1/realtime`。替换业务空间 ID，并按[百炼服务地址](https://help.aliyun.com/zh/model-studio/regions)和[兼容接口说明](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope)核对地域。两项密钥即使用同一个值，也要分别填写。
+
+已保存的密钥不会回填。留空沿用已有密钥，换服务域名、端口或传输协议时需要重新填写。勾选“清除密钥并停用”再保存即可关闭对应服务。停用其中任一项会关闭新的实时通话。
 
 “已配置”只说明设置了参数。后台的“访谈服务”可以用内置虚构样例测试转写、聊天和回话播放，体验模型能否分清两次经历。试访不会读取讲述者的资料。调用所配服务可能计费，请在所选业务空间核对权限、资费和数据处理范围。
+
+### 已经部署过的实例
+
+保留原来的 `.env` 和数据目录，在部署目录更新后端镜像。若设置了固定的 `MEMOIR_TAG`，先将其更新到包含此功能的版本。
+
+```sh
+docker compose pull memoir
+docker compose up -d --no-deps memoir
+```
+
+第一次在后台保存前，服务沿用旧版的模型和语音环境变量。确认配置后点一次“保存配置”，整套参数和密钥一起写入 PostgreSQL。之后可从旧 `.env` 移除这些模型与语音变量，重启也不会覆盖后台设置。管理员账号、数据库连接、端口和镜像版本继续由部署环境管理。
+
+Android 0.2.1 起，在新版服务端登录后，前台聊天页会跟随设置显示或收起语音和通话入口。旧版客户端可以重新打开应用获取最新状态。
 
 ## 走完一次试访
 

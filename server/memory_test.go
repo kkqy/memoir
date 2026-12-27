@@ -272,7 +272,7 @@ func TestSpokenCorrectionAndExplanation(t *testing.T) {
 		t.Fatal(err)
 	}
 	repeat := add("我没记错。")
-	q, err := s.ask(ctx, book{ID: bid}, repeat, nil)
+	q, err := s.ask(ctx, book{ID: bid}, repeat, nil, s.model)
 	if err != nil || q.clarifies != source || !strings.Contains(q.text, "校长") {
 		t.Fatal(q, err)
 	}
@@ -304,7 +304,7 @@ func TestRetractBeforeCorrection(t *testing.T) {
 	add("我一九七二年参加工作。")
 	retraction := add("不对，我刚才记岔了。")
 	request(t, s.routes(), code, "POST", path+"/suggest/memoir", nil, 400)
-	q, err := s.ask(ctx, book{ID: bid}, retraction, nil)
+	q, err := s.ask(ctx, book{ID: bid}, retraction, nil, s.model)
 	if err != nil || q.clarifies != year || !strings.Contains(q.text, "先不写") {
 		t.Fatal(q, err)
 	}
@@ -315,7 +315,7 @@ func TestRetractBeforeCorrection(t *testing.T) {
 	add("后来搬去天津了。")
 	add("刚才我说错了。")
 	id := add("我想不起来了。")
-	reply, err := s.ask(ctx, book{ID: bid}, id, nil)
+	reply, err := s.ask(ctx, book{ID: bid}, id, nil, s.model)
 	if err != nil || strings.Contains(reply.text, "？") {
 		t.Fatal(reply, err)
 	}
@@ -344,7 +344,7 @@ func TestTwoBirthYears(t *testing.T) {
 		t.Fatal(m, err)
 	}
 	again := add("我出生在一九五八年。")
-	q, err := s.ask(ctx, book{ID: bid}, again, nil)
+	q, err := s.ask(ctx, book{ID: bid}, again, nil, s.model)
 	if err != nil || q.clarifies != m[1].ID {
 		t.Fatal(q, err)
 	}
@@ -392,7 +392,7 @@ func TestAmbiguousCorrection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	q, err := s.ask(ctx, book{ID: bid}, change, nil)
+	q, err := s.ask(ctx, book{ID: bid}, change, nil, s.model)
 	if err != nil || q.clarifies != original || !strings.Contains(q.text, "单独讲") {
 		t.Fatal(q, err)
 	}

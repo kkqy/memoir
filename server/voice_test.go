@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -237,6 +238,14 @@ func TestVoiceLifecycle(t *testing.T) {
 	ws = connect("call")
 	defer ws.CloseNow()
 	receive("ready")
+	// 后台停用服务后，新通话应当关闭，已接通的通话仍能完成后续识别和播报。
+	login := url.Values{"username": {s.username}, "password": {s.password}}
+	cookie := adminForm(t, h, "/admin/login", login, nil).Result().Cookies()[0]
+	off := url.Values{"clear_llm_key": {"on"}, "clear_speech_key": {"on"}}
+	if w := adminForm(t, h, "/admin/services", off, cookie); w.Code != http.StatusNoContent {
+		t.Fatal(w.Body)
+	}
+	request(t, h, code, "GET", path+"/voice?mode=call", nil, 503)
 	var previous int64
 	for id := byte(1); id <= 4; id++ {
 		frame(id)

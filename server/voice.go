@@ -24,7 +24,7 @@ type audioReply struct {
 }
 
 // 每轮使用独立通道。讲述者插话时只需取消这一轮，旧音频不会排到新一轮后面。
-func (s *server) answer(ctx context.Context, b book, turn int64, out chan<- audioReply) {
+func (s *server) answer(ctx context.Context, b book, turn int64, c services, out chan<- audioReply) {
 	defer close(out)
 	emit := func(v audioReply) error {
 		select {
@@ -34,12 +34,12 @@ func (s *server) answer(ctx context.Context, b book, turn int64, out chan<- audi
 			return ctx.Err()
 		}
 	}
-	question, err := s.ask(ctx, b, turn, nil)
+	question, err := s.ask(ctx, b, turn, nil, c.model)
 	if err == nil {
 		if emit(audioReply{question: question}) != nil {
 			return
 		}
-		err = s.voice.speak(ctx, question.text, func(chunk []byte) error {
+		err = c.voice.speak(ctx, question.text, func(chunk []byte) error {
 			return emit(audioReply{samples: chunk})
 		})
 	}
@@ -53,7 +53,8 @@ func (s *server) conversation(w http.ResponseWriter, r *http.Request, b book) {
 		return
 	}
 	note := mode == "note"
-	if s.voice.key == "" || (!note && s.model.key == "") {
+	c := s.currentServices()
+	if c.voice.key == "" || (!note && c.model.key == "") {
 		problem(w, 503, "语音服务尚未启用。")
 		return
 	}
@@ -67,7 +68,7 @@ func (s *server) conversation(w http.ResponseWriter, r *http.Request, b book) {
 	write := func(kind, text string, turn int64) bool {
 		return wsjson.Write(ctx, client, control{Type: kind, Text: text, Turn: turn}) == nil
 	}
-	asr, err := s.voice.recognize(ctx, note)
+	asr, err := c.voice.recognize(ctx, note)
 	if err != nil {
 		write("error", "语音识别服务暂时无法连接。", 0)
 		return
@@ -195,7 +196,7 @@ func (s *server) conversation(w http.ResponseWriter, r *http.Request, b book) {
 				replyCtx, cancelReply := context.WithTimeout(ctx, 90*time.Second)
 				stop = cancelReply
 				replying = make(chan audioReply)
-				go s.answer(replyCtx, b, id, replying)
+				go s.answer(replyCtx, b, id, c, replying)
 			case "ended":
 				write("ended", "", 0)
 				client.Close(websocket.StatusNormalClosure, "")

@@ -123,7 +123,7 @@ func (s *server) recall(ctx context.Context, bid, before int64, line string) (st
 	return earlier.String(), rows.Err()
 }
 
-func (s *server) ask(ctx context.Context, b book, latest int64, photo []byte) (chatReply, error) {
+func (s *server) ask(ctx context.Context, b book, latest int64, photo []byte, model textModel) (chatReply, error) {
 	type message struct {
 		ID                                      int64
 		Kind, Text, State, ParentState, Concern string
@@ -210,7 +210,7 @@ func (s *server) ask(ctx context.Context, b book, latest int64, photo []byte) (c
 		}
 		fmt.Fprintf(&history, "%s　%s\n", speaker, msg.Text)
 	}
-	text, label, err := s.model.interview(ctx, b, history.String(), last.Text, photo)
+	text, label, err := model.interview(ctx, b, history.String(), last.Text, photo)
 	if err != nil {
 		return chatReply{}, err
 	}

@@ -100,8 +100,9 @@ func speechWAV(pcm []byte) []byte {
 
 // 仅管理员主动点按时执行。按已配置的能力试用，全程不读取或保存家庭资料。
 func (s *server) rehearsal(w http.ResponseWriter, r *http.Request) {
+	c := s.currentServices()
 	w.Header().Set("Cache-Control", "no-store")
-	if s.voice.key == "" && s.model.key == "" {
+	if c.voice.key == "" && c.model.key == "" {
 		problem(w, 503, "请先配置文字或语音服务。")
 		return
 	}
@@ -110,8 +111,8 @@ func (s *server) rehearsal(w http.ResponseWriter, r *http.Request) {
 	var out rehearsalResult
 	var err error
 	line := rehearsalLine
-	if s.voice.key != "" {
-		out.Transcript, out.RecognitionMS, err = s.voice.tryRecognition(ctx)
+	if c.voice.key != "" {
+		out.Transcript, out.RecognitionMS, err = c.voice.tryRecognition(ctx)
 		if err != nil {
 			out.Error = "样音没有转写成功，请检查语音识别配置和服务权限。"
 			send(w, 502, out)
@@ -119,20 +120,20 @@ func (s *server) rehearsal(w http.ResponseWriter, r *http.Request) {
 		}
 		line = out.Transcript
 	}
-	if s.model.key != "" {
+	if c.model.key != "" {
 		start := time.Now()
 		b := book{Title: "我走过的路", Notes: rehearsalNotes}
-		out.Reply, _, err = s.model.interview(ctx, b, "", line, nil)
+		out.Reply, _, err = c.model.interview(ctx, b, "", line, nil)
 		if err != nil {
 			out.Error = "没有收到采访者的回复，请检查文字模型的地址、协议和权限。"
 			send(w, 502, out)
 			return
 		}
 		out.ReplyMS = time.Since(start).Milliseconds()
-		if s.voice.key != "" {
+		if c.voice.key != "" {
 			var pcm []byte
 			start = time.Now()
-			err = s.voice.speak(ctx, out.Reply, func(chunk []byte) error {
+			err = c.voice.speak(ctx, out.Reply, func(chunk []byte) error {
 				if len(pcm) == 0 {
 					out.FirstAudioMS = time.Since(start).Milliseconds()
 				}

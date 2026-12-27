@@ -1,3 +1,18 @@
+-- 全站共用一份访谈服务设置。首次在后台保存前，兼容旧部署的环境变量。
+CREATE TABLE IF NOT EXISTS interview_services (
+    singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+    llm_protocol text NOT NULL,
+    llm_base_url text NOT NULL,
+    llm_model text NOT NULL,
+    llm_api_key text NOT NULL,
+    dashscope_api_key text NOT NULL,
+    speech_ws_url text NOT NULL,
+    asr_model text NOT NULL,
+    asr_silence_ms integer NOT NULL,
+    tts_model text NOT NULL,
+    tts_voice text NOT NULL
+);
+
 -- 试访码只保存摘要，管理员不能在后台翻阅口述、照片和书稿。
 CREATE TABLE IF NOT EXISTS narrators (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

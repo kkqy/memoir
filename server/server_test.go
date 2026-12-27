@@ -95,35 +95,37 @@ func request(t *testing.T, h http.Handler, code, method, path string, data any, 
 	return w.Body.Bytes()
 }
 
+func adminForm(t *testing.T, h http.Handler, path string, data url.Values, cookie *http.Cookie) *httptest.ResponseRecorder {
+	t.Helper()
+	r := httptest.NewRequestWithContext(t.Context(), "POST", path, strings.NewReader(data.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if cookie != nil {
+		r.AddCookie(cookie)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
 func TestAdminAndSeparation(t *testing.T) {
 	s := database(t)
 	h := s.routes()
-	post := func(path string, data url.Values, cookie *http.Cookie) *httptest.ResponseRecorder {
-		r := httptest.NewRequestWithContext(t.Context(), "POST", path, strings.NewReader(data.Encode()))
-		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		if cookie != nil {
-			r.AddCookie(cookie)
-		}
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, r)
-		return w
-	}
 	login := url.Values{"username": {"editor"}, "password": {"wrong"}}
-	if post("/admin/login", login, nil).Code != 401 {
+	if adminForm(t, h, "/admin/login", login, nil).Code != 401 {
 		t.Fatal("错误密码通过认证")
 	}
 	login.Set("password", s.password)
-	w := post("/admin/login", login, nil)
+	w := adminForm(t, h, "/admin/login", login, nil)
 	cookies := w.Result().Cookies()
 	if w.Code != 303 || len(cookies) != 1 || !cookies[0].HttpOnly {
 		t.Fatal("管理员会话未建立")
 	}
 	cookie := cookies[0]
 	alias := url.Values{"alias": {"王阿姨"}}
-	if post("/admin/narrators", alias, nil).Code != 303 {
+	if adminForm(t, h, "/admin/narrators", alias, nil).Code != 303 {
 		t.Fatal("未登录也能创建试访码")
 	}
-	w = post("/admin/narrators", alias, cookie)
+	w = adminForm(t, h, "/admin/narrators", alias, cookie)
 	code := regexp.MustCompile(`id="invite" readonly value="([^"]+)"`).FindStringSubmatch(w.Body.String())
 	if len(code) != 2 {
 		t.Fatalf("未返回试访码 %s", w.Body)
@@ -138,7 +140,7 @@ func TestAdminAndSeparation(t *testing.T) {
 	request(t, h, other, "GET", path, nil, 404)
 	request(t, h, other, "PATCH", path, map[string]string{"draft": "覆盖"}, 404)
 	request(t, h, other, "GET", path+"/export/epub", nil, 404)
-	w = post("/admin/narrators", url.Values{}, cookie)
+	w = adminForm(t, h, "/admin/narrators", url.Values{}, cookie)
 	if strings.Contains(w.Body.String(), token) || strings.Contains(w.Body.String(), b.Title) {
 		t.Error("后台暴露了凭据或书名")
 	}
@@ -146,13 +148,13 @@ func TestAdminAndSeparation(t *testing.T) {
 		action string
 		status int
 	}{{"disable", 401}, {"enable", 200}} {
-		if post("/admin/narrators/1/access", url.Values{"access": {step.action}}, cookie).Code != 303 {
+		if adminForm(t, h, "/admin/narrators/1/access", url.Values{"access": {step.action}}, cookie).Code != 303 {
 			t.Fatal("修改状态失败")
 		}
 		request(t, h, token, "GET", path, nil, step.status)
 	}
-	post("/admin/logout", nil, cookie)
-	if post("/admin/narrators", alias, cookie).Code != 303 {
+	adminForm(t, h, "/admin/logout", nil, cookie)
+	if adminForm(t, h, "/admin/narrators", alias, cookie).Code != 303 {
 		t.Error("已退出的管理员仍能操作")
 	}
 }

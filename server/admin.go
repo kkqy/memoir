@@ -108,6 +108,11 @@ type adminData struct {
 	SampleLine, SampleNotes                       string
 	People                                        []narrator
 	Active, Books                                 int
+	SettingsNotice                                string
+	Settings                                      struct {
+		Protocol, BaseURL, Model, SpeechURL, ASR, TTS, Voice string
+		Silence                                              int
+	}
 }
 
 func (s *server) dashboard(w http.ResponseWriter, r *http.Request) {
@@ -119,12 +124,19 @@ func (s *server) renderAdmin(w http.ResponseWriter, r *http.Request, d adminData
 	d.LoggedIn = s.signedIn(r)
 	if d.LoggedIn {
 		d.Username = s.username
-		d.Model = s.model.name
+		c := s.currentServices()
+		d.SettingsNotice = c.notice
+		d.Settings.Protocol, d.Settings.BaseURL, d.Settings.Model = c.model.protocol, c.model.baseURL, c.model.name
+		d.Settings.SpeechURL, d.Settings.ASR, d.Settings.Silence = c.voice.endpoint, c.voice.asr, c.voice.silence
+		d.Settings.TTS, d.Settings.Voice = c.voice.tts, c.voice.voice
+		if c.model.key != "" {
+			d.Model = c.model.name
+		}
 		d.SampleLine, d.SampleNotes = rehearsalLine, rehearsalNotes
-		if s.voice.key != "" {
-			d.ASR = s.voice.asr
+		if c.voice.key != "" {
+			d.ASR = c.voice.asr
 			if d.Model != "" {
-				d.TTS = s.voice.tts
+				d.TTS = c.voice.tts
 			}
 		}
 		rows, err := s.db.Query(r.Context(), `

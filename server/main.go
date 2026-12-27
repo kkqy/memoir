@@ -1,7 +1,6 @@
 package main
 
 import (
-	"cmp"
 	"context"
 	_ "embed"
 	"errors"
@@ -10,7 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strconv"
+	"sync"
 	"syscall"
 	"time"
 
@@ -22,47 +21,16 @@ var schema string
 
 type config struct {
 	username, password string
-	model              textModel
-	voice              speech
 }
 
 func settings() (config, error) {
 	c := config{
 		username: os.Getenv("ADMIN_USERNAME"),
 		password: os.Getenv("ADMIN_PASSWORD"),
-		model: textModel{
-			protocol: cmp.Or(os.Getenv("LLM_PROTOCOL"), "openai_chat"),
-			baseURL:  os.Getenv("LLM_BASE_URL"),
-			key:      os.Getenv("LLM_API_KEY"),
-			name:     os.Getenv("LLM_MODEL"),
-		},
-		voice: speech{
-			key:      os.Getenv("DASHSCOPE_API_KEY"),
-			endpoint: cmp.Or(os.Getenv("SPEECH_WS_URL"), "wss://dashscope.aliyuncs.com/api-ws/v1/realtime"),
-			asr:      cmp.Or(os.Getenv("ASR_MODEL"), "qwen3-asr-flash-realtime"),
-			tts:      cmp.Or(os.Getenv("TTS_MODEL"), "qwen3-tts-flash-realtime"),
-			voice:    cmp.Or(os.Getenv("TTS_VOICE"), "Cherry"),
-		},
 	}
 	if c.username == "" || c.password == "" {
 		return c, errors.New("必须提供环境变量 ADMIN_USERNAME 和 ADMIN_PASSWORD")
 	}
-	switch c.model.protocol {
-	case "openai_chat", "openai_responses":
-		c.model.baseURL = cmp.Or(c.model.baseURL, "https://api.openai.com/v1")
-	case "anthropic_messages":
-		c.model.baseURL = cmp.Or(c.model.baseURL, "https://api.anthropic.com/v1")
-	default:
-		return c, errors.New("LLM_PROTOCOL 仅支持 openai_chat、openai_responses、anthropic_messages")
-	}
-	if (c.model.key == "") != (c.model.name == "") {
-		return c, errors.New("请同时设置 LLM_API_KEY 和 LLM_MODEL")
-	}
-	silence, err := strconv.Atoi(cmp.Or(os.Getenv("ASR_SILENCE_MS"), "1200"))
-	if err != nil || silence < 200 || silence > 6000 {
-		return c, errors.New("ASR_SILENCE_MS 必须是 200 到 6000 之间的整数")
-	}
-	c.voice.silence = silence
 	return c, nil
 }
 
@@ -70,6 +38,10 @@ type server struct {
 	config
 	db       *pgxpool.Pool
 	sessions adminSessions
+
+	serviceMu sync.Mutex
+	services
+	changed chan struct{}
 }
 
 func (s *server) routes() http.Handler {
@@ -86,10 +58,12 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /admin/{$}", s.dashboard)
 	mux.HandleFunc("POST /admin/login", s.login)
 	mux.HandleFunc("POST /admin/logout", s.logout)
+	mux.HandleFunc("POST /admin/services", s.admin(s.saveServices))
 	mux.HandleFunc("POST /admin/rehearsal", s.admin(s.rehearsal))
 	mux.HandleFunc("POST /admin/narrators", s.admin(s.createNarrator))
 	mux.HandleFunc("POST /admin/narrators/{id}/access", s.admin(s.changeAccess))
 	mux.HandleFunc("GET /api/books", s.member(s.listBooks))
+	mux.HandleFunc("GET /api/books/services", s.member(s.watchServices))
 	mux.HandleFunc("POST /api/books", s.member(s.newBook))
 	mux.HandleFunc("GET /api/books/{book}", s.book(s.showBook))
 	mux.HandleFunc("PATCH /api/books/{book}", s.book(s.editBook))
@@ -120,6 +94,9 @@ func run() error {
 		return fmt.Errorf("初始化数据库失败，%w", err)
 	}
 	app := server{db: db, config: c}
+	if err := app.loadServices(ctx); err != nil {
+		return fmt.Errorf("读取访谈服务配置失败，%w", err)
+	}
 	httpd := http.Server{Addr: ":8080", Handler: app.routes(), ReadHeaderTimeout: 10 * time.Second}
 	stopped := make(chan error, 1)
 	go func() { stopped <- httpd.ListenAndServe() }()

@@ -288,7 +288,7 @@ class _BookPageState extends State<BookPage> {
               book: book!,
               entries: entries,
               memories: memories,
-              ai: widget.ai,
+              aiEnabled: () => widget.ai,
             ),
           ),
         );

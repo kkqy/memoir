@@ -11,6 +11,8 @@
 
 如需换人，先从聊天页右上角的“更多”退出登录。请由本人妥善保管邀请链接或试访码。管理员只能暂停或恢复访问，无法查询原码。
 
+0.2.1 起，服务端支持实时更新时，聊天页会自动显示或收起语音和通话按钮。正在输入的文字不会被清空，已接通的电话可以继续讲完。服务端从旧版升级后，重新打开应用即可接收变化。
+
 ## 开发调试
 
 使用 Flutter 3.44 或更新的兼容版本和 Android SDK。仓库中的 `pubspec.lock` 固定本次试访用到的依赖。进入 `client/` 后执行下列命令。
@@ -33,9 +35,14 @@ flutter test
 flutter build apk --debug
 ```
 
-调试包默认输出到 `build/app/outputs/flutter-apk/app-debug.apk`，用于内部试访。应用 ID 为 `io.github.kkqy.memoir`。尚未设置正式发行签名、应用商店资料或 iOS 工程。
+调试包默认输出到 `build/app/outputs/flutter-apk/app-debug.apk`，用于内部试访。应用 ID 为 `io.github.kkqy.memoir`。如果希望手动输入试访码时自动带出服务地址，在 `client/` 下运行下列命令，把示例域名换成自己的域名。
 
-本次本地交付的 `output/android/Memoir-trial.apk` 经过优化，适合通过 HTTPS 连接试访服务。需要在本地通过 HTTP 联调时用 `Memoir-debug.apk`。两份安装包都用本机测试签名，版本为 0.2.0，均未提交到仓库。手机安装一份即可。
+```sh
+flutter pub get
+flutter build apk --debug --dart-define=MEMOIR_SERVER=https://memoir.example.com
+```
+
+使用邀请链接时会采用链接里的服务地址。后台切换模型、语音设置或密钥都无需重新打包。要制作优化版，可用相同参数把 `--debug` 换成 `--release`。仓库未配置正式签名，输出的 `build/app/outputs/flutter-apk/app-release.apk` 需要[签名后再安装](https://developer.android.com/tools/apksigner)。更新时使用同一份签名密钥并递增构建号。优化版请使用 HTTPS。
 
 ## 真机验收
 
@@ -45,6 +52,7 @@ flutter build apk --debug
 | --- | --- |
 | 分别在应用已关闭、停在登录页、已有账号登录时点邀请链接 | 前两次显示待接受的邀请，第三次仍是当前讲述者。试一下复制链接登录 |
 | 说两句家常，再发照片 | 可以像平常聊天一样来回几句。照片里的人物、地点和年代由本人说 |
+| 先输入一行文字，管理员在“访谈服务”中启用语音 | 无需换书或退出，语音入口出现，未发送的文字和输入焦点仍保留 |
 | 照着[年份核对示例](../docs/往事核对.md)试说，再点“整理成书” | 只留下更正后的入学年份，没想准的事暂时不入稿。平时不用手选素材 |
 | 用“语音输入”读出“我爸送我去武昌”，改字再发 | 发送前没有新记录，发送后只出现校对后的文字 |
 | 通话中停顿约一秒后继续，稍后又插话打断 AI | 不应频繁抢话。开始讲话后，手机停止播放前一句，旧问题不会作为已播完的问题留在访谈里 |

@@ -18,16 +18,16 @@ h1,h2 {line-height:1.4; font-weight:650}
 h1 {font:700 30px/1.4 var(--serif); letter-spacing:.04em}
 h2 {font-size:19px}
 #trial>.empty {margin-top:18px}
-button,input {min-height:44px; font:inherit; color:inherit; border:1px solid var(--line); border-radius:9px; background:white}
+button,input,select,.action {min-height:44px; font:inherit; color:inherit; border:1px solid var(--line); border-radius:9px; background:white}
 button,a {cursor:pointer; text-decoration:none; transition:background-color .16s,color .16s,border-color .16s}
-button {display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:8px 18px; font-weight:550}
-button:hover {background:#f1f3f2}
+button,.action {display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:8px 18px; font-weight:550}
+button:hover,.action:hover {background:#f1f3f2}
 button:disabled {opacity:.7; cursor:progress}
 .primary {background:var(--accent); border-color:transparent; color:white; box-shadow:0 2px 3px #81311112}
 .primary:hover {background:#953d18}
 .bare {color:var(--muted); background:none; border:none; padding:0 10px; font-size:14px}
 .bare:hover {background:#f0f1ef; color:var(--ink)}
-input {width:100%; min-width:0; padding:10px 14px; border-color:#ced3d3; font-size:16px; font-weight:400}
+input,select {width:100%; min-width:0; padding:10px 14px; border-color:#ced3d3; font-size:16px; font-weight:400}
 input::placeholder {color:#707a80; font-size:14px}
 :focus-visible {outline:3px solid #cb7646; outline-offset:3px}
 .icon {width:19px; height:19px; flex:none; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
@@ -133,7 +133,26 @@ dialog .muted {margin-top:9px}
 .config-item {gap:12px; padding:19px 0; border-bottom:1px solid var(--line)}
 .config-item .icon {color:var(--muted)}
 .config-item .badge {margin-left:auto}
-.config .muted {margin-top:18px}
+.config-item .muted {display:block; font-size:13px; overflow-wrap:anywhere}
+.config>p {margin-top:18px}
+.notice {margin-bottom:18px; padding:12px 16px; border-radius:9px; background:#faf0de; color:#835537; font-size:14px}
+#saved {background:var(--tint); color:var(--jade)}
+#service-form .service-layout {grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch}
+#service-form h2 {display:flex; align-items:center; gap:10px}
+#service-form .icon {color:var(--accent)}
+#service-form .muted {margin-top:6px}
+#service-form label {margin:15px 0 6px}
+#service-form input:not([type=checkbox]),#service-form select {padding-block:8px}
+#service-form .hint {font-size:13px; color:var(--muted); margin-top:6px; overflow-wrap:anywhere}
+#service-form .row>div {flex:1; min-width:0}
+#service-form .panel .row {align-items:flex-end}
+#service-form .clear {display:flex; align-items:center; gap:9px; margin:6px 0 0; min-height:36px; font-weight:400; color:var(--error); cursor:pointer}
+.clear input {width:18px; height:18px; min-height:0; margin:0; padding:0; accent-color:var(--error)}
+#service-form input:disabled {background:var(--paper)}
+#settings-error {margin-top:16px}
+.save-actions {display:flex; align-items:center; gap:12px; margin-top:20px}
+.save-actions p {margin-right:auto}
+.save-actions a,.save-actions button {white-space:nowrap}
 .sample {margin:20px 0 16px; padding:20px; background:#faf5ec; border-radius:11px}
 .sample .muted {font-size:13px; color:#835537; margin-bottom:5px}
 .sample p+.muted {margin-top:17px}
@@ -177,7 +196,7 @@ audio {display:block; width:100%; margin:10px 0}
   main {padding:24px 0}
   h1 {font-size:24px}
   .heading {margin-bottom:18px}
-  .heading button {padding:8px 13px; font-size:14px; gap:5px}
+  .heading button,.heading .action {padding:8px 13px; font-size:14px; gap:5px}
   .stats {grid-template-columns:repeat(3,1fr); padding:19px 0 58px; margin-bottom:18px}
   .stats .landscape {width:100%; height:68px; bottom:0; mask-image:linear-gradient(to top,#000 30%,transparent 90%)}
   .stats>div {padding:0; text-align:center}
@@ -204,10 +223,13 @@ audio {display:block; width:100%; margin:10px 0}
   td:last-child {grid-column:3; grid-row:2}
   .access {font-size:13px; margin-block:-10px; gap:4px}
   .access .icon {width:14px}
-  .service-layout {grid-template-columns:100%}
+  .service-layout,#service-form .service-layout {grid-template-columns:100%}
   .config-item {padding:10px 0}
   .sample {padding:15px; margin:14px 0}
-  .config .muted {margin-top:12px}
+  .config>p {margin-top:12px}
+  .save-actions {flex-wrap:wrap}
+  .save-actions p {width:100%}
+  .save-actions button {flex:1}
   #start {width:100%}
   dialog {padding:20px}
 }
@@ -300,6 +322,7 @@ audio {display:block; width:100%; margin:10px 0}
   <g id="user"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 6 0 0 1 16 0v1"/></g>
   <g id="people"><circle cx="9" cy="8" r="4"/><path d="M2 20v-1a7 5 0 0 1 14 0v1M16 4a4 4 0 0 1 0 8m2 2q4 1 4 6"/></g>
   <g id="wave"><path d="M3 10v4M7.5 6v12M12 2v20M16.5 7v10M21 10v4"/></g>
+  <g id="chat"><path d="M6 19l-3 3V6q0 -3 3 -3h12q3 0 3 3v10q0 3 -3 3ZM8 9h8M8 13h6"/></g>
   <g id="book"><path d="M12 6Q8 3 2 4v15q6 -1 10 2 4 -3 10 -2V4q-6 -1 -10 2v15"/></g>
   <g id="check"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5 -6"/></g>
   <g id="play"><path d="M6 4v16l13 -8Z"/></g>
@@ -406,19 +429,30 @@ document.getElementById('show-password').onclick=function(){
   <p class="privacy"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6q0 7 8 11 8 -4 8 -11V5ZM9 12l2 2 4 -5"/></svg>后台只显示参与情况，无法查看访谈、照片和书稿。</p>
 </section>
 <section id="interview" hidden>
-  <h1 class="heading">访谈服务</h1>
+  <div class="row heading">
+    <h1>访谈服务</h1>
+    <a class="action" href="#settings">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>
+      调整配置
+    </a>
+  </div>
+  <p class="notice" id="saved" role="status" hidden>访谈服务配置已保存。</p>
+  {{if .SettingsNotice}}<p class="notice">{{.SettingsNotice}}</p>{{end}}
   <div class="service-layout">
     <section class="config panel">
       <h2>服务配置</h2>
       <div class="config-item">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19l-3 3V6q0 -3 3 -3h12q3 0 3 3v10q0 3 -3 3ZM8 9h8M8 13h6"/></svg>
-        文字访谈{{template "state" .Model}}
+        {{template "icon" "chat"}}
+        <div>文字访谈{{if .Model}}<span class="muted">{{.Model}}</span>{{end}}</div>{{template "state" .Model}}
       </div>
       <div class="config-item">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="12" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
-        语音输入{{template "state" .ASR}}
+        <div>语音输入{{if .ASR}}<span class="muted">{{.ASR}}</span>{{end}}</div>{{template "state" .ASR}}
       </div>
-      <div class="config-item">{{template "icon" "wave"}}实时通话{{template "state" .TTS}}</div>
+      <div class="config-item">
+        {{template "icon" "wave"}}
+        <div>实时通话{{if .TTS}}<span class="muted">{{.TTS}} · {{.Settings.Voice}}</span>{{end}}</div>{{template "state" .TTS}}
+      </div>
       <p class="muted">手动记录、编辑和导出始终可用。</p>
     </section>
     <section class="panel" id="trial">
@@ -442,6 +476,67 @@ document.getElementById('show-password').onclick=function(){
     </section>
   </div>
 </section>
+<form id="service-form" action="/admin/services" method="post" autocomplete="off" hidden>
+  <div class="row heading">
+    <h1>访谈服务配置</h1>
+    <a href="#services" class="action">返回概览</a>
+  </div>
+  {{if .SettingsNotice}}<p class="notice">{{.SettingsNotice}}</p>{{end}}
+  <div class="service-layout">
+    <section class="panel">
+      <h2>{{template "icon" "chat"}}文字与图片</h2>
+      <p class="muted">填写模型名称和密钥，启用聊天、看图和写稿。</p>
+      <label for="protocol">接口协议</label>
+      <select id="protocol" name="llm_protocol">
+        <option value="openai_chat" {{if eq .Settings.Protocol "openai_chat"}}selected{{end}}>OpenAI Chat Completions</option>
+        <option value="openai_responses" {{if eq .Settings.Protocol "openai_responses"}}selected{{end}}>OpenAI Responses</option>
+        <option value="anthropic_messages" {{if eq .Settings.Protocol "anthropic_messages"}}selected{{end}}>Anthropic Messages</option>
+      </select>
+      <label for="base-url">服务地址</label>
+      <input id="base-url" type="url" name="llm_base_url" value="{{.Settings.BaseURL}}" placeholder="留空使用默认地址" aria-describedby="base-help">
+      <p id="base-help" class="hint">留空使用官方地址。接口路径会自动补全。</p>
+      <label for="model">模型名称</label>
+      <input id="model" name="llm_model" value="{{.Settings.Model}}" placeholder="填写已开通的模型名称" aria-describedby="model-help">
+      <p id="model-help" class="hint">如需看图，请选择支持图片输入的模型。</p>
+      <label for="model-key">文字服务密钥</label>
+      <input id="model-key" type="password" name="llm_api_key" autocomplete="new-password" placeholder="{{if .Model}}已保存，留空沿用原密钥{{else}}填写密钥后启用{{end}}">
+      {{if .Model}}
+      <label class="clear"><input type="checkbox" name="clear_llm_key" aria-controls="model-key">清除密钥并停用文字与图片</label>
+      {{end}}
+    </section>
+    <section class="panel">
+      <h2>{{template "icon" "wave"}}语音服务</h2>
+      <p class="muted">填入密钥即可听写，配合文字服务可通话。</p>
+      <label for="asr">语音识别模型</label>
+      <input id="asr" name="asr_model" value="{{.Settings.ASR}}" placeholder="留空使用默认模型">
+      <label for="tts">语音合成模型</label>
+      <input id="tts" name="tts_model" value="{{.Settings.TTS}}" placeholder="留空使用默认模型">
+      <div class="row">
+        <div>
+          <label for="voice">音色</label>
+          <input id="voice" name="tts_voice" value="{{.Settings.Voice}}" placeholder="默认音色">
+        </div>
+        <div>
+          <label for="silence">断句停顿（毫秒）</label>
+          <input id="silence" name="asr_silence_ms" type="number" min="200" max="6000" value="{{.Settings.Silence}}" placeholder="200–6000">
+        </div>
+      </div>
+      <label for="speech-url">语音服务地址</label>
+      <input id="speech-url" type="url" name="speech_ws_url" value="{{.Settings.SpeechURL}}" placeholder="留空使用默认地址">
+      <label for="speech-key">百炼语音密钥</label>
+      <input id="speech-key" type="password" name="dashscope_api_key" autocomplete="new-password" placeholder="{{if .ASR}}已保存，留空沿用原密钥{{else}}填写密钥后启用{{end}}">
+      {{if .ASR}}
+      <label class="clear"><input type="checkbox" name="clear_speech_key" aria-controls="speech-key">清除密钥并停用语音服务</label>
+      {{end}}
+    </section>
+  </div>
+  <p id="settings-error" class="error" role="alert" hidden></p>
+  <div class="save-actions">
+    <p class="muted">保存后立即生效，已接通的通话不受影响。{{if or .Model .ASR}}更换服务域名时，请重新填写对应密钥。{{end}}</p>
+    <a class="action" href="#services">取消</a>
+    <button class="primary">保存配置</button>
+  </div>
+</form>
 </main>
 
 <dialog id="invitation" aria-labelledby="invite-title">
@@ -473,20 +568,71 @@ document.getElementById('show-password').onclick=function(){
 <script>
 const directory=document.getElementById('directory');
 const interview=document.getElementById('interview');
+const settings=document.getElementById('service-form');
+const settingsError=document.getElementById('settings-error');
+const saved=document.getElementById('saved');
+const protocol=document.getElementById('protocol');
+protocol.onchange=()=>{
+  document.getElementById('base-url').placeholder=protocol.value==='anthropic_messages'?'https://api.anthropic.com/v1':'https://api.openai.com/v1';
+};
 const tabs=document.querySelectorAll('nav a');
+const clearKeys=settings.querySelectorAll('.clear input');
+for(const box of clearKeys){
+  const key=document.getElementById(box.getAttribute('aria-controls'));
+  box.onchange=()=>key.disabled=box.checked;
+}
 function showPage(){
   const services=location.hash==='#services';
+  const editing=location.hash==='#settings';
   interview.hidden=!services;
-  directory.hidden=services;
+  directory.hidden=services||editing;
+  settings.hidden=!editing;
+  if(!editing){
+    settings.reset();
+    for(const box of clearKeys) box.onchange();
+    settingsError.hidden=true;
+  }
+  protocol.onchange();
+  saved.hidden=!history.state?.saved;
+  if(!saved.hidden) history.replaceState(null,'');
   for(const tab of tabs){
-    if(tab.hash===(services?'#services':'#narrators')) tab.setAttribute('aria-current','page');
+    if(tab.hash===(directory.hidden?'#services':'#narrators')) tab.setAttribute('aria-current','page');
     else tab.removeAttribute('aria-current');
   }
   const audio=interview.querySelector('audio');
   if(!services && audio) audio.pause();
 }
-window.onhashchange=showPage;
+window.onhashchange=()=>{
+  showPage();
+  window.scrollTo(0,0);
+};
 showPage();
+
+settings.onsubmit=async(event)=>{
+  event.preventDefault();
+  const button=settings.querySelector('button');
+  button.disabled=true;
+  button.textContent='保存中…';
+  settingsError.hidden=true;
+  try{
+    const response=await fetch(settings.action,{method:'POST',body:new URLSearchParams(new FormData(settings))});
+    if(response.redirected){location.replace('/admin/');return}
+    if(response.ok){
+      history.replaceState({saved:true},'','/admin/#services');
+      window.scrollTo(0,0);
+      location.reload();
+      return;
+    }
+    settingsError.textContent=(await response.json()).error;
+  }catch{
+    settingsError.textContent='未能保存配置，请检查网络后重试。';
+  }finally{
+    button.disabled=false;
+    button.textContent='保存配置';
+  }
+  settingsError.hidden=false;
+  settingsError.scrollIntoView({block:'nearest'});
+};
 
 {{if .People}}
 const search=document.querySelector('.search input');

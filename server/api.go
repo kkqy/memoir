@@ -124,7 +124,10 @@ func (s *server) listBooks(w http.ResponseWriter, r *http.Request, owner int64) 
 		internalError(w, err)
 		return
 	}
-	send(w, 200, map[string]any{"books": books, "ai": s.model.key != "", "speech": s.voice.key != "", "call": s.voice.key != "" && s.model.key != ""})
+	result := s.currentServices().capabilities()
+	result["books"] = books
+	result["watch_services"] = true
+	send(w, 200, result)
 }
 
 func (s *server) newBook(w http.ResponseWriter, r *http.Request, owner int64) {
@@ -224,8 +227,8 @@ func (s *server) addEntry(w http.ResponseWriter, r *http.Request, b book) {
 		return
 	}
 	result := map[string]any{"id": id}
-	if s.model.key != "" {
-		question, err := s.ask(r.Context(), b, id, in.Photo)
+	if model := s.currentServices().model; model.key != "" {
+		question, err := s.ask(r.Context(), b, id, in.Photo, model)
 		if err == nil {
 			err = s.keepReply(r.Context(), b.ID, question)
 		}

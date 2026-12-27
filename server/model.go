@@ -63,7 +63,7 @@ func (m textModel) generate(ctx context.Context, system, content string, photos 
 	}
 	ctx, stop := context.WithTimeout(ctx, 90*time.Second)
 	defer stop()
-	req, err := http.NewRequestWithContext(ctx, "POST", strings.TrimRight(m.baseURL, "/")+endpoint, bytes.NewReader(data))
+	req, err := http.NewRequestWithContext(ctx, "POST", strings.TrimRight(m.rootURL(), "/")+endpoint, bytes.NewReader(data))
 	if err != nil {
 		return "", err
 	}

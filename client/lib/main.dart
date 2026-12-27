@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -283,15 +284,65 @@ class Shelf extends StatefulWidget {
   State<Shelf> createState() => _ShelfState();
 }
 
-class _ShelfState extends State<Shelf> {
+class _ShelfState extends State<Shelf> with WidgetsBindingObserver {
   Json? data;
   int? current;
   String? error;
+  bool watching = false;
+  Timer? retry;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    retry?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _watchServices();
+    } else {
+      retry?.cancel();
+    }
+  }
+
+  bool get _canWatch =>
+      mounted &&
+      data?['watch_services'] == true &&
+      (WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed) ==
+          AppLifecycleState.resumed;
+
+  Future<void> _watchServices() async {
+    if (watching || !_canWatch) return;
+    watching = true;
+    try {
+      while (_canWatch) {
+        final ai = data!['ai'];
+        final speech = data!['speech'];
+        final services = await widget.api.request(
+          '/services?ai=$ai&speech=$speech',
+        );
+        if (!mounted) return;
+        if (ai != services['ai'] ||
+            speech != services['speech'] ||
+            data!['call'] != services['call']) {
+          setState(() => data!.addAll(services));
+        }
+      }
+    } catch (_) {
+      // 等服务恢复时沿用上次的状态，别打断正在输入的话。
+      if (_canWatch) retry = Timer(const Duration(seconds: 5), _watchServices);
+    } finally {
+      watching = false;
+    }
   }
 
   Future<Json> _create(String title) =>
@@ -308,6 +359,7 @@ class _ShelfState extends State<Shelf> {
         current = book['id'];
         error = null;
       });
+      _watchServices();
     } catch (e) {
       if (mounted) setState(() => error = messageFor(e));
     }
@@ -356,9 +408,10 @@ class _ShelfState extends State<Shelf> {
       }
       if (!mounted) return;
       setState(() {
-        data = shelf;
+        if (data!['watch_services'] != true) data = shelf;
         current = next;
       });
+      _watchServices();
     } catch (e) {
       if (mounted) tell(context, messageFor(e));
     }

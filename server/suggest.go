@@ -79,9 +79,10 @@ func groundedDraft(source, draft string) bool {
 }
 
 func (s *server) suggest(w http.ResponseWriter, r *http.Request, b book) {
+	model := s.currentServices().model
 	part := r.PathValue("part")
 	auto := part == "memoir" || part == "memoir-revision"
-	if s.model.key == "" && part != "memoir" {
+	if model.key == "" && part != "memoir" {
 		problem(w, 503, "还没有启用文字模型，可以先自己写。")
 		return
 	}
@@ -150,7 +151,7 @@ func (s *server) suggest(w http.ResponseWriter, r *http.Request, b book) {
 		internalError(w, err)
 		return
 	}
-	if auto && (input.Len() == 0 || (len(quotes) == 0 && s.model.key == "")) {
+	if auto && (input.Len() == 0 || (len(quotes) == 0 && model.key == "")) {
 		problem(w, 400, "还没有可以写进书里的往事。可以先和阿禾聊聊以前的事。")
 		return
 	}
@@ -158,7 +159,7 @@ func (s *server) suggest(w http.ResponseWriter, r *http.Request, b book) {
 		problem(w, 400, "请先在访谈中选择愿意使用的素材。")
 		return
 	}
-	if s.model.key == "" {
+	if model.key == "" {
 		send(w, 200, map[string]string{"text": strings.Join(quotes, "\n\n")})
 		return
 	}
@@ -182,7 +183,7 @@ func (s *server) suggest(w http.ResponseWriter, r *http.Request, b book) {
 	if len(photos) > 0 {
 		instruction += "\n图像按编号附在材料后面，供核对图注。只写讲述者明确确认的事情，不要从画面推测。"
 	}
-	answer, err := s.model.generate(r.Context(), instruction, input.String(), photos...)
+	answer, err := model.generate(r.Context(), instruction, input.String(), photos...)
 	if err != nil {
 		problem(w, 502, "暂时无法整理，原稿没有改动。")
 		return
