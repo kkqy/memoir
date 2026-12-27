@@ -39,7 +39,7 @@ cp .env.example .env
 | `ADMIN_PASSWORD` | 管理员登录密码 |
 | `POSTGRES_PASSWORD` | 首次创建 PostgreSQL 数据库的密码，同时用于 Go 服务连接数据库 |
 
-[发布工作流](.github/workflows/publish.yml)首次成功推送镜像后，部署机执行下列命令。
+在放有这两个文件的目录执行下列命令。
 
 ```sh
 docker compose config --quiet
@@ -49,7 +49,9 @@ docker compose ps
 curl -f http://127.0.0.1:8080/healthz
 ```
 
-模板使用 `ghcr.io/kkqy/memoir:latest`，另有 `postgres:18-alpine`。若 GHCR 包为私有，先用有读取权限的账户执行 `docker login ghcr.io`，具体见 [GHCR 访问说明](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)。首次发布前可在项目根目录本机构建一次，用同一份模板试跑。
+模板使用公开的 `ghcr.io/kkqy/memoir:latest` 和 `postgres:18-alpine`。后端镜像支持 Linux amd64 和 arm64。想固定版本，可以在 `.env` 里把 `MEMOIR_TAG` 设为某次[成功发布](https://github.com/kkqy/memoir/actions/workflows/publish.yml)的 `sha-短提交号`。若自行使用私有包，先按 [GHCR 访问说明](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)登录。
+
+在源码目录也可以用同一份模板试跑本地构建。
 
 ```sh
 docker build -t ghcr.io/kkqy/memoir:local .
@@ -106,4 +108,5 @@ SPEECH_WS_URL=wss://WORKSPACE_ID.cn-beijing.maas.aliyuncs.com/api-ws/v1/realtime
 - 后端使用 Go 1.26。通过 `PGHOST`、`PGPORT`、`PGUSER`、`PGPASSWORD`、`PGDATABASE` 指定可连接的 PostgreSQL，导出 PDF 还需要 Typst 0.15.1 和 Noto Serif CJK SC。设置环境变量后在仓库根执行 `go run ./server`。直接运行 Go 时需要自行把变量传入进程，`.env` 由 Compose 加载。
 - `go vet ./server`、`go test -race ./server` 检查后端。设置 `TEST_DATABASE_URL` 指向能创建 schema 的测试库后会覆盖管理员、访谈、跨账户隔离、语音和实际导出。测试使用独立 schema，模型由本机模拟。能找到 `typst` 时才运行 PDF 校验。
 - [GitHub Actions](.github/workflows/publish.yml) 在拉取请求上做验证。推送至 `master`、`main`、`v*` 标签或手动触发时，验证通过后使用 `GITHUB_TOKEN` 发布 Linux amd64 和 arm64 镜像。默认分支更新 `latest`，另有 `sha-短提交号` 和对应的版本标签。首次发布需仓库允许 Actions 写入 Packages，详见[官方发布说明](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images)。
+- 工作流先在本次构建的镜像上[试访成书](.github/check-book.py)，发布后再按提交号拉取镜像复验。临时数据库只写入虚构资料。检查会通过管理后台生成试访码，核对改口、略过后的书稿，并从 EPUB 和 PDF 中读取中文正文。测试不调用收费模型。
 - 模板默认指向本项目。派生仓库要将 `compose.yaml` 的镜像仓库路径改成对应的 GHCR 包，发布任务自动使用运行工作流的仓库名。
