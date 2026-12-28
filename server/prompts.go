@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// 这里只保存自定义内容。清空某一项后，后续升级也会使用该项的最新默认值。
+// 只存已开启的自定义内容。未设置的场景在使用时读取当前版本的内置提示词。
 type promptSet struct {
 	Interview string `json:"interview,omitempty"`
 	Memory    string `json:"memory,omitempty"`
@@ -24,6 +24,7 @@ type promptField struct {
 	Value                      *string
 }
 
+func (f promptField) Custom() bool { return *f.Value != "" }
 func (f promptField) Text() string { return cmp.Or(*f.Value, f.Default) }
 
 func (p *promptSet) fields() []promptField {
@@ -62,15 +63,27 @@ func (s *server) savePrompts(w http.ResponseWriter, r *http.Request) {
 	s.serviceMu.Lock()
 	defer s.serviceMu.Unlock()
 	c := s.services
+	// 页面可能在升级前就已打开。只按开关选择来源，不用页面上的旧文案推断。
+	submitted := false
 	for _, f := range c.model.prompts.fields() {
-		if !r.PostForm.Has(f.Name) {
+		switch r.PostForm.Get("mode_" + f.Name) {
+		case "default":
+			*f.Value = ""
+		case "custom":
+			text := strings.TrimSpace(strings.ReplaceAll(r.PostForm.Get(f.Name), "\r\n", "\n"))
+			if text == "" {
+				problem(w, 400, "请填写「"+f.Title+"」的自定义提示词，或关闭该项的自定义开关。")
+				return
+			}
+			*f.Value = text
+		default:
 			continue
 		}
-		text := strings.TrimSpace(strings.ReplaceAll(r.PostForm.Get(f.Name), "\r\n", "\n"))
-		if text == f.Default {
-			text = ""
-		}
-		*f.Value = text
+		submitted = true
+	}
+	if !submitted {
+		problem(w, 400, "请刷新页面后重新设置提示词。")
+		return
 	}
 	s.storeServices(w, r, c)
 }

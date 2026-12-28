@@ -222,8 +222,13 @@ audio {display:block; width:100%; margin:10px 0}
 #prompt-choice {display:none}
 .prompt-editor {padding:22px 26px}
 .prompt-editor h2 label {margin:0; font:inherit}
-.prompt-editor .bare {margin-right:-8px; color:var(--jade)}
-.prompt-editor textarea {display:block; width:100%; min-height:300px; background:#fdfdfb; color:var(--ink); border:1px solid #ced3d3; border-radius:10px; margin:16px 0 10px; padding:16px; font:16px/1.85 system-ui,"PingFang SC","Microsoft YaHei",sans-serif; resize:vertical}
+.prompt-editor .row {flex-wrap:wrap; row-gap:0}
+.prompt-switch {display:flex; align-items:center; gap:10px; margin:0; min-height:44px; cursor:pointer}
+.prompt-switch input {appearance:none; display:flex; align-items:center; width:42px; height:24px; min-height:0; margin:0; padding:3px; border:0; border-radius:12px; background:#798489; cursor:pointer}
+.prompt-switch input::before {content:""; width:18px; height:18px; border-radius:50%; background:white}
+.prompt-switch input:checked {background:var(--jade); justify-content:flex-end}
+.prompt-editor textarea {display:block; width:100%; min-height:300px; background:white; color:var(--ink); border:1px solid #acbfb8; border-radius:10px; margin:16px 0 10px; padding:16px; font:16px/1.85 system-ui,"PingFang SC","Microsoft YaHei",sans-serif; resize:vertical}
+.prompt-editor textarea:read-only {background:var(--paper); border-color:var(--line)}
 .prompt-editor .hint {color:var(--muted); font-size:13px}
 @media(max-width:900px) {
   header>div,main {width:93%}
@@ -631,13 +636,16 @@ document.getElementById('show-password').onclick=function(){
       <section id="scene-{{.Name}}" {{if $i}}hidden{{end}}>
         <div class="row">
           <h2><label for="prompt-{{.Name}}">{{.Title}}</label></h2>
-          <button type="button" class="bare">恢复默认</button>
+          <label class="prompt-switch">自定义提示词
+            <input type="checkbox" role="switch" value="{{.Name}}" aria-controls="prompt-{{.Name}}" aria-describedby="mode-hint-{{.Name}}" {{if .Custom}}checked{{end}}>
+          </label>
         </div>
         <p class="muted" id="hint-{{.Name}}">{{.Hint}}</p>
-        <textarea id="prompt-{{.Name}}" name="{{.Name}}" rows="10" aria-describedby="hint-{{.Name}}" data-default="{{.Default}}">{{.Text}}</textarea>
+        <input type="hidden" name="mode_{{.Name}}" value="{{if .Custom}}custom{{else}}default{{end}}">
+        <textarea id="prompt-{{.Name}}" {{if .Custom}}name="{{.Name}}"{{else}}readonly{{end}} rows="10" aria-describedby="hint-{{.Name}} mode-hint-{{.Name}}" data-default="{{.Default}}">{{.Text}}</textarea>
+        <p class="hint" id="mode-hint-{{.Name}}"></p>
       </section>
       {{end}}
-      <p class="hint">系统会自动附上记忆和相关对话，处理回复格式、往事分类和核对。留空或点击“恢复默认”后保存，即可使用内置提示词。</p>
     </div>
   </div>
   <p class="error save-error" role="alert" hidden></p>
@@ -776,21 +784,38 @@ function selectScene(index){
   });
 }
 choice.onchange=()=>selectScene(choice.selectedIndex);
-scenes.forEach((scene,i)=>{
+const resetPromptEditors=Array.from(scenes,(scene,i)=>{
   const area=scene.querySelector('textarea');
-  const label=scene.querySelector('label').textContent;
-  area.oninput=()=>{
-    const custom=area.value.trim()!=='' && area.value.trim()!==area.dataset.default;
+  const label=scene.querySelector('h2').textContent;
+  const toggle=scene.querySelector('[role=switch]');
+  const mode=scene.querySelector('[type=hidden]');
+  const hint=scene.querySelector('.hint');
+  let draft=area.defaultValue;
+  function showMode(){
+    const custom=toggle.checked;
+    mode.value=custom?'custom':'default';
+    area.readOnly=!custom;
+    area.value=custom?draft:area.dataset.default;
+    if(custom){
+      area.name=toggle.value;
+      hint.textContent='保存后固定使用这里的内容，升级时不会自动替换。';
+    }else{
+      area.removeAttribute('name');
+      hint.textContent=toggle.defaultChecked?'保存后将清除本项自定义内容，改用随版本更新的默认提示词。':'默认提示词为只读，升级后自动使用新版。';
+    }
     choices[i].querySelector('small').hidden=!custom;
     choice.options[i].textContent=label+(custom?' · 自定义':'');
-  };
+  }
   choices[i].onclick=()=>selectScene(i);
-  scene.querySelector('button').onclick=()=>{
-    area.value=area.dataset.default;
-    area.oninput();
-    area.focus();
+  toggle.onchange=()=>{
+    if(!toggle.checked) draft=area.value;
+    showMode();
   };
-  area.oninput();
+  showMode();
+  return ()=>{
+    draft=area.defaultValue;
+    showMode();
+  };
 });
 const tabs=document.querySelectorAll('nav a');
 const clearKeys=settings.querySelectorAll('.clear input');
@@ -818,7 +843,7 @@ function showPage(){
   if(!writing){
     prompts.reset();
     selectScene(0);
-    for(const area of prompts.querySelectorAll('textarea')) area.oninput();
+    for(const reset of resetPromptEditors) reset();
     prompts.querySelector('.save-error').hidden=true;
   }
   saved.hidden=!history.state?.saved;

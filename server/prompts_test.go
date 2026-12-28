@@ -19,7 +19,12 @@ func TestPromptSettings(t *testing.T) {
 	h := s.routes()
 	cookie := adminForm(t, h, "/admin/login", url.Values{"username": {s.username}, "password": {s.password}}, nil).Result().Cookies()[0]
 	const path = "/admin/prompts"
-	form := url.Values{"follow_up": {"  问一件小事。\r\n等对方回答。  "}, "chat": {"聊聊日常。"}}
+	defaults := promptSet{}.effective()
+	// 开关决定是否固定这段文字，即使它恰好和当前版本的内置文案一致。
+	form := url.Values{
+		"mode_follow_up": {"custom"}, "follow_up": {"  问一件小事。\r\n等对方回答。  "},
+		"mode_chat": {"custom"}, "chat": {defaults.Chat},
+	}
 	if w := adminForm(t, h, path, form, nil); w.Code != 303 {
 		t.Fatal("未登录可以修改提示词")
 	}
@@ -31,27 +36,43 @@ func TestPromptSettings(t *testing.T) {
 		t.Fatal(w.Body)
 	}
 	before := s.currentServices()
-	if before.model.prompts.FollowUp != "问一件小事。\n等对方回答。" || before.model.prompts.Chat != "聊聊日常。" {
+	if before.model.prompts.FollowUp != "问一件小事。\n等对方回答。" || before.model.prompts.Chat != defaults.Chat {
 		t.Fatal("设置模型后没有保留先前自定义的提示词")
 	}
-	defaults := promptSet{}.effective()
-	form.Set("follow_up", strings.ReplaceAll(defaults.FollowUp, "\n", "\r\n"))
-	form.Set("chat", " ")
+	// 升级前打开的旧页面没有开关，不能把当时的默认值变成自定义提示词。
+	oldPage := url.Values{"chat": {"旧版默认闲聊。"}, "interview": {"旧版默认语气。"}}
+	if w := adminForm(t, h, path, oldPage, cookie); w.Code != 400 || s.currentServices() != before {
+		t.Fatal("未指定提示词来源的旧页面覆盖了现有设置")
+	}
+	form = url.Values{
+		"mode_follow_up": {"default"}, "follow_up": {"旧版本里的默认提示词。"},
+		"mode_notes": {"custom"}, "notes": {"   "},
+	}
+	if w := adminForm(t, h, path, form, cookie); w.Code != 400 || s.currentServices() != before {
+		t.Fatal("空白的自定义内容导致同一表单的其他项被部分保存")
+	}
 	form.Set("notes", "保留原有称呼。")
 	if w := adminForm(t, h, path, form, cookie); w.Code != 204 {
 		t.Fatal(w.Body)
 	}
 	want := before
-	want.model.prompts = promptSet{Notes: "保留原有称呼。"}
+	want.model.prompts = promptSet{Chat: defaults.Chat, Notes: "保留原有称呼。"}
 	if s.currentServices() != want || s.model.prompts.effective().FollowUp != defaults.FollowUp {
-		t.Fatal("恢复默认后仍保留了旧的提示词，或修改了其他设置")
-	}
-	if before.model.prompts.Chat != "聊聊日常。" {
-		t.Fatal("已接通的通话不应使用后来修改的提示词")
+		t.Fatal("关闭后没有读取内置提示词，或修改了未提交的场景")
 	}
 	restart := &server{db: s.db}
 	if err := restart.loadServices(t.Context()); err != nil || restart.currentServices() != want {
 		t.Fatalf("重启后提示词或服务设置丢失 %v", err)
+	}
+	if w := adminForm(t, h, path, url.Values{"mode_chat": {"default"}, "mode_notes": {"default"}}, cookie); w.Code != 204 {
+		t.Fatal(w.Body)
+	}
+	var empty bool
+	if err := s.db.QueryRow(t.Context(), `SELECT llm_prompts = '{}'::jsonb FROM interview_services WHERE singleton`).Scan(&empty); err != nil || !empty {
+		t.Fatalf("全部关闭后数据库仍存有提示词 %v", err)
+	}
+	if before.model.prompts.FollowUp != "问一件小事。\n等对方回答。" {
+		t.Fatal("已接通的通话不应使用后来修改的提示词")
 	}
 }
 
@@ -148,6 +169,9 @@ func TestPromptScenes(t *testing.T) {
 	form := url.Values{
 		"interview": {"自定语气"}, "memory": {"自定记忆"}, "follow_up": {"自定追问"}, "chat": {"自定闲聊"}, "resume": {"自定续聊"},
 		"photo": {"自定照片"}, "notes": {"自定笔记"}, "draft": {"自定写稿"}, "revision": {"自定修订"},
+	}
+	for _, f := range s.model.prompts.fields() {
+		form.Set("mode_"+f.Name, "custom")
 	}
 	if w := adminForm(t, h, "/admin/prompts", form, cookie); w.Code != 204 {
 		t.Fatal(w.Body)
