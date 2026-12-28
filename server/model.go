@@ -14,6 +14,24 @@ import (
 
 type textModel struct {
 	protocol, baseURL, name, key string
+	effort                       string
+	prompts                      promptSet
+}
+
+type effortLevel struct{ Value, Label string }
+
+var effortLevels = []effortLevel{
+	{"", "跟随模型默认设置"}, {"none", "关闭"}, {"minimal", "极低"},
+	{"low", "低"}, {"medium", "中等"}, {"high", "高"}, {"xhigh", "很高"}, {"max", "最高"},
+}
+
+func (m textModel) authorize(req *http.Request) {
+	if m.protocol == "anthropic_messages" {
+		req.Header.Set("x-api-key", m.key)
+		req.Header.Set("anthropic-version", "2023-06-01")
+	} else {
+		req.Header.Set("Authorization", "Bearer "+m.key)
+	}
 }
 
 // 三种接口共用同一份访谈上下文，只在请求和回包处适配供应商语法。
@@ -44,16 +62,30 @@ func (m textModel) generate(ctx context.Context, system, content string, photos 
 	case "openai_chat":
 		endpoint = "/chat/completions"
 		body["messages"] = []any{map[string]any{"role": "system", "content": system}, map[string]any{"role": "user", "content": parts}}
+		if m.effort != "" {
+			body["reasoning_effort"] = m.effort
+		}
 	case "openai_responses":
 		endpoint = "/responses"
 		body["instructions"] = system
 		body["store"] = false
 		body["input"] = []any{map[string]any{"role": "user", "content": parts}}
+		if m.effort != "" {
+			body["reasoning"] = map[string]string{"effort": m.effort}
+		}
 	case "anthropic_messages":
 		endpoint = "/messages"
 		body["system"] = system
 		body["max_tokens"] = 4096
 		body["messages"] = []any{map[string]any{"role": "user", "content": parts}}
+		if m.effort == "none" {
+			body["thinking"] = map[string]string{"type": "disabled"}
+		} else if m.effort != "" {
+			body["thinking"] = map[string]string{"type": "adaptive"}
+			body["output_config"] = map[string]string{"effort": m.effort}
+			// Messages 的输出上限包含思考过程，给书稿正文留出空间。
+			body["max_tokens"] = 16384
+		}
 	default:
 		return "", errors.New("未知模型协议")
 	}
@@ -68,12 +100,7 @@ func (m textModel) generate(ctx context.Context, system, content string, photos 
 		return "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	if m.protocol == "anthropic_messages" {
-		req.Header.Set("x-api-key", m.key)
-		req.Header.Set("anthropic-version", "2023-06-01")
-	} else {
-		req.Header.Set("Authorization", "Bearer "+m.key)
-	}
+	m.authorize(req)
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return "", err

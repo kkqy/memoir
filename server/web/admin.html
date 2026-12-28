@@ -158,9 +158,6 @@ dialog .muted {margin-top:9px}
 .review span {font-size:13px; font-weight:400; color:var(--muted)}
 .drafts {border-top:1px solid var(--line); padding-top:18px}
 .drafts h3 {margin-bottom:5px}
-.volume {padding:13px 16px; border-radius:10px; margin-top:12px; background:var(--paper)}
-.volume .row span {color:var(--jade)}
-.volume .muted {margin:1px 0 6px}
 
 /* 访谈服务 */
 .service-layout {display:grid; grid-template-columns:minmax(280px,34%) minmax(0,1fr); gap:24px; align-items:start}
@@ -181,16 +178,31 @@ dialog .muted {margin-top:9px}
 #service-form .hint {font-size:13px; color:var(--muted); margin-top:6px; overflow-wrap:anywhere}
 #service-form .row>div {flex:1; min-width:0}
 #service-form .panel .row {align-items:flex-end}
+#service-form .fetch-row {align-items:stretch; gap:9px}
+#get-models {white-space:nowrap; padding:8px 14px; color:var(--jade)}
+#model-dialog {width:min(480px,92%)}
+#model-dialog .field {margin:10px 0}
+#model-dialog .field input {padding-block:9px; padding-right:10px}
+#model-count {font-size:13px; min-height:22px; color:var(--muted)}
+#model-options {margin-top:10px; overflow:auto; max-height:min(50svh,390px)}
+#model-options button {width:100%; justify-content:space-between; text-align:left; font-weight:450; padding:10px 12px; border:0; overflow-wrap:anywhere}
+#model-options button:hover,#model-options .current {color:var(--jade); background:var(--tint)}
+#model-options button+button {margin-top:3px}
+#model-dialog .error {margin-top:8px}
+.service-actions {gap:10px}
+.service-actions .action {white-space:nowrap}
 #service-form .clear {display:flex; align-items:center; gap:9px; margin:6px 0 0; min-height:36px; font-weight:400; color:var(--error); cursor:pointer}
 .clear input {width:18px; height:18px; min-height:0; margin:0; padding:0; accent-color:var(--error)}
 #service-form input:disabled {background:var(--paper)}
-#settings-error {margin-top:16px}
+.save-error {margin-top:16px}
 .save-actions {display:flex; align-items:center; gap:12px; margin-top:20px}
 .save-actions p {margin-right:auto}
 .save-actions a,.save-actions button {white-space:nowrap}
 .sample {margin:20px 0 16px; padding:20px; background:#faf5ec; border-radius:11px}
 .sample .muted {font-size:13px; color:#835537; margin-bottom:5px}
 .sample p+.muted {margin-top:17px}
+.sample .history {white-space:pre-line}
+#sample-scene {width:auto; padding:8px 10px; font-size:15px}
 blockquote {font:600 19px/1.6 var(--serif)}
 #start {margin-top:20px}
 #result {scroll-margin-bottom:26px}
@@ -200,6 +212,19 @@ blockquote {font:600 19px/1.6 var(--serif)}
 #steps p {overflow-wrap:anywhere}
 audio {display:block; width:100%; margin:10px 0}
 #trial-status:not(:empty) {margin-top:16px}
+
+/* 提示词 */
+.prompt-layout {display:grid; grid-template-columns:230px minmax(0,1fr); gap:22px; align-items:start}
+.prompt-menu {padding:12px}
+.prompt-menu button {width:100%; justify-content:space-between; border:none; margin:2px 0; font-size:15px; font-weight:500; padding-inline:14px}
+.prompt-menu button[aria-pressed=true] {background:#faf0e4; color:var(--accent); font-weight:600}
+.prompt-menu small {font-size:12px; color:var(--jade)}
+#prompt-choice {display:none}
+.prompt-editor {padding:22px 26px}
+.prompt-editor h2 label {margin:0; font:inherit}
+.prompt-editor .bare {margin-right:-8px; color:var(--jade)}
+.prompt-editor textarea {display:block; width:100%; min-height:300px; background:#fdfdfb; color:var(--ink); border:1px solid #ced3d3; border-radius:10px; margin:16px 0 10px; padding:16px; font:16px/1.85 system-ui,"PingFang SC","Microsoft YaHei",sans-serif; resize:vertical}
+.prompt-editor .hint {color:var(--muted); font-size:13px}
 @media(max-width:900px) {
   header>div,main {width:93%}
   .brand span {display:none}
@@ -274,6 +299,14 @@ audio {display:block; width:100%; margin:10px 0}
   .inspect {margin-left:-5px}
   .access .icon {display:block; width:14px}
   .service-layout,#service-form .service-layout {grid-template-columns:100%}
+  .service-actions {gap:6px}
+  .service-actions .action {padding-inline:10px}
+  .service-actions .icon {display:none}
+  .prompt-layout {grid-template-columns:100%; gap:12px}
+  .prompt-menu {display:none}
+  #prompt-choice {display:block}
+  .prompt-editor {padding:14px 16px 18px}
+  .prompt-editor textarea {padding:10px 12px; min-height:230px; height:38svh}
   .config-item {padding:10px 0}
   .sample {padding:15px; margin:14px 0}
   .config>p {margin-top:12px}
@@ -285,7 +318,7 @@ audio {display:block; width:100%; margin:10px 0}
   .progress-detail {padding:18px}
   .review div {grid-template-columns:83px 1fr}
   .review span {font-size:12px}
-  .materials,.volume {padding:12px}
+  .materials {padding:12px}
 }
 @media(max-width:365px) {
   .brand span {display:none}
@@ -450,10 +483,13 @@ document.getElementById('show-password').onclick=function(){
 <section id="interview" hidden>
   <div class="row heading">
     <h1>访谈服务</h1>
-    <a class="action" href="#settings">
-      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>
-      调整配置
-    </a>
+    <div class="row service-actions">
+      <a class="action" href="#prompts">{{template "icon" "chat"}}提示词</a>
+      <a class="action" href="#settings">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>
+        调整配置
+      </a>
+    </div>
   </div>
   <p class="notice" id="saved" role="status" hidden>访谈服务配置已保存。</p>
   {{if .SettingsNotice}}<p class="notice">{{.SettingsNotice}}</p>{{end}}
@@ -462,7 +498,7 @@ document.getElementById('show-password').onclick=function(){
       <h2>服务配置</h2>
       <div class="config-item">
         {{template "icon" "chat"}}
-        <div>文字访谈{{if .Model}}<span class="muted">{{.Model}}</span>{{end}}</div>{{template "state" .Model}}
+        <div>文字访谈{{if .Model}}<span class="muted">{{.Model}}</span><span class="muted">思考等级 · {{.EffortLabel}}</span>{{end}}</div>{{template "state" .Model}}
       </div>
       <div class="config-item">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="12" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>
@@ -475,14 +511,26 @@ document.getElementById('show-password').onclick=function(){
       <p class="muted">手动记录、编辑和导出始终可用。</p>
     </section>
     <section class="panel" id="trial">
-      <h2>样例试访</h2>
-      {{if or .Model .ASR}}
-      <div class="sample">
-        {{if .Model}}<p class="muted">续聊笔记</p><p>{{.SampleNotes}}</p>{{end}}
-        <p class="muted">模拟讲述 · {{if .ASR}}合成语音{{else}}文字{{end}}</p>
-        <blockquote>“{{.SampleLine}}”</blockquote>
+      <div class="row">
+        <h2>样例试访</h2>
+        {{if .Model}}
+        <select id="sample-scene" aria-label="试访场景">
+          {{range .Samples}}<option value="{{.Scene}}">{{.Title}}</option>{{end}}
+        </select>
+        {{end}}
       </div>
-      <p>{{if .Model}}看看采访者能否分清这两趟行程。{{else}}看看转写结果和原话是否一致。{{end}}</p>
+      {{if or .Model .ASR}}
+      {{range $i, $sample := .Samples}}
+      <div class="trial-sample" {{if $i}}hidden{{end}}>
+        <div class="sample">
+          {{if and $.Model .Notes}}<p class="muted">续聊笔记</p><p>{{.Notes}}</p>{{end}}
+          {{if .History}}<p class="muted">刚才的对话</p><p class="history">{{.History}}</p>{{end}}
+          <p class="muted">模拟讲述 · {{if and $.ASR (eq .Scene "resume")}}合成语音{{else}}文字{{end}}</p>
+          <blockquote>“{{.Line}}”</blockquote>
+        </div>
+        <p>{{if $.Model}}{{.Hint}}{{else}}看看转写结果和原话是否一致。{{end}}</p>
+      </div>
+      {{end}}
       <p class="muted">仅发送虚构样例，不读取家庭资料。调用服务可能收费。</p>
       <button class="primary" id="start">{{template "icon" "play"}}<span>开始试访</span></button>
       <div id="result" aria-live="polite">
@@ -504,7 +552,7 @@ document.getElementById('show-password').onclick=function(){
   <div class="service-layout">
     <section class="panel">
       <h2>{{template "icon" "chat"}}文字与图片</h2>
-      <p class="muted">填写模型名称和密钥，启用聊天、看图和写稿。</p>
+      <p class="muted">填写密钥后获取模型，用于聊天、看图和写稿。</p>
       <label for="protocol">接口协议</label>
       <select id="protocol" name="llm_protocol">
         <option value="openai_chat" {{if eq .Settings.Protocol "openai_chat"}}selected{{end}}>OpenAI Chat Completions</option>
@@ -514,14 +562,22 @@ document.getElementById('show-password').onclick=function(){
       <label for="base-url">服务地址</label>
       <input id="base-url" type="url" name="llm_base_url" value="{{.Settings.BaseURL}}" placeholder="留空使用默认地址" aria-describedby="base-help">
       <p id="base-help" class="hint">留空使用官方地址。接口路径会自动补全。</p>
-      <label for="model">模型名称</label>
-      <input id="model" name="llm_model" value="{{.Settings.Model}}" placeholder="填写已开通的模型名称" aria-describedby="model-help">
-      <p id="model-help" class="hint">如需看图，请选择支持图片输入的模型。</p>
       <label for="model-key">文字服务密钥</label>
       <input id="model-key" type="password" name="llm_api_key" autocomplete="new-password" placeholder="{{if .Model}}已保存，留空沿用原密钥{{else}}填写密钥后启用{{end}}">
       {{if .Model}}
       <label class="clear"><input type="checkbox" name="clear_llm_key" aria-controls="model-key">清除密钥并停用文字与图片</label>
       {{end}}
+      <label for="model">文字模型</label>
+      <div class="row fetch-row">
+        <input id="model" name="llm_model" value="{{.Settings.Model}}" placeholder="获取后选择，或手动填写" aria-describedby="model-help">
+        <button type="button" id="get-models" aria-haspopup="dialog" aria-controls="model-dialog">获取模型</button>
+      </div>
+      <p id="model-help" class="hint">如需看图，请选择支持图片输入的模型。</p>
+      <label for="effort">思考等级</label>
+      <select id="effort" name="llm_reasoning_effort" aria-describedby="effort-help">
+        {{range .EffortLevels}}<option value="{{.Value}}" {{if eq $.Settings.Effort .Value}}selected{{end}}>{{.Label}}{{if .Value}}（{{.Value}}）{{end}}</option>{{end}}
+      </select>
+      <p id="effort-help" class="hint">不同模型支持的等级不同。等级越高，回复可能越慢。拿不准时用默认设置。</p>
     </section>
     <section class="panel">
       <h2>{{template "icon" "wave"}}语音服务</h2>
@@ -549,14 +605,63 @@ document.getElementById('show-password').onclick=function(){
       {{end}}
     </section>
   </div>
-  <p id="settings-error" class="error" role="alert" hidden></p>
+  <p id="settings-error" class="error save-error" role="alert" hidden></p>
   <div class="save-actions">
     <p class="muted">保存后立即生效，已接通的通话不受影响。{{if or .Model .ASR}}更换服务域名时，请重新填写对应密钥。{{end}}</p>
     <a class="action" href="#services">取消</a>
-    <button class="primary">保存配置</button>
+    <button type="submit" class="primary">保存配置</button>
+  </div>
+</form>
+<form id="prompt-form" action="/admin/prompts" method="post" hidden>
+  <div class="row heading">
+    <h1>提示词</h1>
+    <a href="#services" class="action">返回概览</a>
+  </div>
+  <div class="prompt-layout">
+    <div class="panel prompt-menu" role="group" aria-label="使用场景">
+      {{range $i, $p := .Prompts}}
+      <button type="button" aria-pressed="{{if $i}}false{{else}}true{{end}}" aria-controls="scene-{{.Name}}">{{.Title}}<small hidden>自定义</small></button>
+      {{end}}
+    </div>
+    <select id="prompt-choice" aria-label="使用场景">
+      {{range .Prompts}}<option value="{{.Name}}">{{.Title}}</option>{{end}}
+    </select>
+    <div class="panel prompt-editor">
+      {{range $i, $p := .Prompts}}
+      <section id="scene-{{.Name}}" {{if $i}}hidden{{end}}>
+        <div class="row">
+          <h2><label for="prompt-{{.Name}}">{{.Title}}</label></h2>
+          <button type="button" class="bare">恢复默认</button>
+        </div>
+        <p class="muted" id="hint-{{.Name}}">{{.Hint}}</p>
+        <textarea id="prompt-{{.Name}}" name="{{.Name}}" rows="10" aria-describedby="hint-{{.Name}}" data-default="{{.Default}}">{{.Text}}</textarea>
+      </section>
+      {{end}}
+      <p class="hint">系统会自动附上相关对话或素材，并处理往事分类和核对。留空或点击“恢复默认”后保存，即可使用内置提示词。</p>
+    </div>
+  </div>
+  <p class="error save-error" role="alert" hidden></p>
+  <div class="save-actions">
+    <p class="muted">一次保存所有场景。新消息和新通话立即使用，已接通的通话不受影响。</p>
+    <a class="action" href="#services">取消</a>
+    <button type="submit" class="primary">保存提示词</button>
   </div>
 </form>
 </main>
+
+<dialog id="model-dialog" aria-labelledby="model-title">
+  <div class="row">
+    <h2 id="model-title">选择文字模型</h2>
+    <form method="dialog"><button class="bare" aria-label="关闭">{{template "icon" "cross"}}</button></form>
+  </div>
+  <div class="field" hidden>
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="M16 16l5 5"/></svg>
+    <input type="search" id="model-search" placeholder="搜索模型名称" aria-label="搜索模型名称">
+  </div>
+  <p id="model-count" role="status"></p>
+  <p id="model-error" class="error" role="alert" hidden></p>
+  <div id="model-options"></div>
+</dialog>
 
 <dialog class="progress-detail" id="detail" aria-labelledby="detail-title">
   <div class="row">
@@ -587,7 +692,7 @@ document.getElementById('show-password').onclick=function(){
     <label for="alias">称呼</label>
     <input id="alias" name="alias" required maxlength="48" placeholder="例如，周叔叔" autocomplete="off" autofocus>
     {{if .Error}}<p role="alert" class="error">{{.Error}}</p>{{end}}
-    <p class="muted">试访码只显示一次，持码人可以查看和编辑这位讲述者的所有书。</p>
+    <p class="muted">邀请时会建立这位讲述者的回忆录。试访码只显示一次，持码人可以查看和编辑，请只发给本人。</p>
     <button class="primary">生成试访码</button>
   </form>
   {{end}}
@@ -597,32 +702,141 @@ document.getElementById('show-password').onclick=function(){
 const directory=document.getElementById('directory');
 const interview=document.getElementById('interview');
 const settings=document.getElementById('service-form');
-const settingsError=document.getElementById('settings-error');
+const prompts=document.getElementById('prompt-form');
 const saved=document.getElementById('saved');
+const savedScene=history.state?.scene;
 const protocol=document.getElementById('protocol');
+const effort=document.getElementById('effort');
 protocol.onchange=()=>{
-  document.getElementById('base-url').placeholder=protocol.value==='anthropic_messages'?'https://api.anthropic.com/v1':'https://api.openai.com/v1';
+  const claude=protocol.value==='anthropic_messages';
+  document.getElementById('base-url').placeholder=claude?'https://api.anthropic.com/v1':'https://api.openai.com/v1';
+  const minimal=effort.querySelector('[value="minimal"]');
+  minimal.disabled=minimal.hidden=claude;
+  if(claude && effort.value==='minimal') effort.value='';
 };
+
+const model=document.getElementById('model');
+const modelDialog=document.getElementById('model-dialog');
+const modelSearch=document.getElementById('model-search');
+const modelCount=document.getElementById('model-count');
+const modelOptions=document.getElementById('model-options');
+const modelError=document.getElementById('model-error');
+const getModels=document.getElementById('get-models');
+getModels.onclick=async()=>{
+  const base=document.getElementById('base-url');
+  if(!base.reportValidity()) return;
+  const fields=new URLSearchParams();
+  for(const name of ['llm_protocol','llm_base_url','llm_api_key']){
+    fields.set(name,settings.elements[name].value);
+  }
+  modelSearch.value='';
+  modelSearch.parentElement.hidden=true;
+  modelOptions.replaceChildren();
+  modelCount.textContent='正在获取模型…';
+  modelError.hidden=true;
+  modelDialog.showModal();
+  const request=new AbortController();
+  modelDialog.onclose=()=>request.abort();
+  try{
+    const response=await fetch('/admin/models',{method:'POST',body:fields,signal:request.signal});
+    if(response.redirected){location.replace('/admin/');return}
+    const result=await response.json();
+    if(!response.ok){
+      modelCount.textContent='';
+      modelError.textContent=result.error;
+      modelError.hidden=false;
+      return;
+    }
+    modelSearch.parentElement.hidden=false;
+    modelSearch.oninput=()=>{
+      const filter=modelSearch.value.trim().toLowerCase();
+      const names=result.models.filter(name=>name.toLowerCase().includes(filter));
+      modelCount.textContent=names.length?'共 '+names.length+' 个模型，选择后请保存配置。':'没有找到匹配的模型。';
+      modelOptions.replaceChildren();
+      for(const name of names){
+        const item=document.createElement('button');
+        item.type='button';
+        item.textContent=name;
+        if(name===model.value) item.className='current';
+        item.onclick=()=>{
+          model.value=name;
+          modelDialog.close();
+        };
+        modelOptions.append(item);
+      }
+    };
+    modelSearch.oninput();
+    modelSearch.focus();
+  }catch(error){
+    if(error.name==='AbortError') return;
+    modelCount.textContent='';
+    modelError.textContent='暂时无法获取模型，请检查网络后重试。';
+    modelError.hidden=false;
+  }
+};
+
+const scenes=prompts.querySelectorAll('.prompt-editor section');
+const choices=prompts.querySelectorAll('.prompt-menu button');
+const choice=document.getElementById('prompt-choice');
+function selectScene(index){
+  choice.selectedIndex=index;
+  scenes.forEach((scene,i)=>{
+    scene.hidden=i!==index;
+    choices[i].setAttribute('aria-pressed',i===index);
+  });
+}
+choice.onchange=()=>selectScene(choice.selectedIndex);
+scenes.forEach((scene,i)=>{
+  const area=scene.querySelector('textarea');
+  const label=scene.querySelector('label').textContent;
+  area.oninput=()=>{
+    const custom=area.value.trim()!=='' && area.value.trim()!==area.dataset.default;
+    choices[i].querySelector('small').hidden=!custom;
+    choice.options[i].textContent=label+(custom?' · 自定义':'');
+  };
+  choices[i].onclick=()=>selectScene(i);
+  scene.querySelector('button').onclick=()=>{
+    area.value=area.dataset.default;
+    area.oninput();
+    area.focus();
+  };
+  area.oninput();
+});
 const tabs=document.querySelectorAll('nav a');
 const clearKeys=settings.querySelectorAll('.clear input');
 for(const box of clearKeys){
   const key=document.getElementById(box.getAttribute('aria-controls'));
-  box.onchange=()=>key.disabled=box.checked;
+  box.onchange=()=>{
+    key.disabled=box.checked;
+    if(key.id==='model-key') getModels.disabled=box.checked;
+  };
 }
 function showPage(){
   const services=location.hash==='#services';
   const editing=location.hash==='#settings';
+  const writing=location.hash==='#prompts';
   interview.hidden=!services;
-  directory.hidden=services||editing;
+  directory.hidden=services||editing||writing;
   settings.hidden=!editing;
+  prompts.hidden=!writing;
   if(!editing){
     settings.reset();
     for(const box of clearKeys) box.onchange();
-    settingsError.hidden=true;
+    settings.querySelector('.save-error').hidden=true;
+    if(modelDialog.open) modelDialog.close();
+  }
+  if(!writing){
+    prompts.reset();
+    selectScene(0);
+    for(const area of prompts.querySelectorAll('textarea')) area.oninput();
+    prompts.querySelector('.save-error').hidden=true;
   }
   protocol.onchange();
   saved.hidden=!history.state?.saved;
-  if(!saved.hidden) history.replaceState(null,'');
+  if(!saved.hidden){
+    saved.textContent=history.state.saved==='prompt-form'?'提示词已保存。':'访谈服务配置已保存。';
+    history.replaceState(null,'');
+  }
   for(const tab of tabs){
     if(tab.hash===(directory.hidden?'#services':'#narrators')) tab.setAttribute('aria-current','page');
     else tab.removeAttribute('aria-current');
@@ -637,31 +851,35 @@ window.onhashchange=()=>{
 };
 showPage();
 
-settings.onsubmit=async(event)=>{
+async function saveForm(event){
   event.preventDefault();
-  const button=settings.querySelector('button');
+  const form=event.currentTarget;
+  const button=form.querySelector('button[type=submit]');
+  const message=form.querySelector('.save-error');
+  const label=button.textContent;
   button.disabled=true;
   button.textContent='保存中…';
-  settingsError.hidden=true;
+  message.hidden=true;
   try{
-    const response=await fetch(settings.action,{method:'POST',body:new URLSearchParams(new FormData(settings))});
+    const response=await fetch(form.action,{method:'POST',body:new URLSearchParams(new FormData(form))});
     if(response.redirected){location.replace('/admin/');return}
     if(response.ok){
-      history.replaceState({saved:true},'','/admin/#services');
+      history.replaceState({saved:form.id,scene:form===prompts?choice.value:''},'','/admin/#services');
       window.scrollTo(0,0);
       location.reload();
       return;
     }
-    settingsError.textContent=(await response.json()).error;
+    message.textContent=(await response.json()).error;
   }catch{
-    settingsError.textContent='未能保存配置，请检查网络后重试。';
+    message.textContent='未能保存，请检查网络后重试。';
   }finally{
     button.disabled=false;
-    button.textContent='保存配置';
+    button.textContent=label;
   }
-  settingsError.hidden=false;
-  settingsError.scrollIntoView({block:'nearest'});
-};
+  message.hidden=false;
+  message.scrollIntoView({block:'nearest'});
+}
+settings.onsubmit=prompts.onsubmit=saveForm;
 
 const progress=document.getElementById('progress');
 const refresh=document.getElementById('refresh');
@@ -782,6 +1000,20 @@ document.getElementById('copy').onclick=()=>copy(code,'试访码');
 const start=document.getElementById('start');
 const steps=document.getElementById('steps');
 const feedback=document.getElementById('trial-status');
+const sampleScene=document.getElementById('sample-scene');
+if(sampleScene){
+  sampleScene.onchange=()=>{
+    document.querySelectorAll('.trial-sample').forEach((sample,i)=>sample.hidden=i!==sampleScene.selectedIndex);
+    steps.replaceChildren();
+    feedback.textContent='';
+    feedback.className='';
+    start.querySelector('span').textContent='开始试访';
+  };
+  if(savedScene && sampleScene.querySelector('option[value="'+savedScene+'"]')){
+    sampleScene.value=savedScene;
+    sampleScene.onchange();
+  }
+}
 function step(title,ms,text){
   const item=document.createElement('div');
   const row=document.createElement('div');
@@ -802,11 +1034,13 @@ function step(title,ms,text){
 start.onclick=async()=>{
   steps.replaceChildren();
   start.disabled=true;
+  if(sampleScene) sampleScene.disabled=true;
   start.querySelector('span').textContent='试访中…';
   feedback.className='muted';
   feedback.textContent='正在等待服务回应。';
   try{
-    const response=await fetch('/admin/rehearsal',{method:'POST'});
+    const body=new URLSearchParams({scene:sampleScene?.value||'resume'});
+    const response=await fetch('/admin/rehearsal',{method:'POST',body});
     if(response.redirected){feedback.textContent='登录已过期，请刷新页面重新登录。';return}
     const result=await response.json();
     if(result.transcript) step('断句与转写',result.recognition_ms,result.transcript);
@@ -829,6 +1063,7 @@ start.onclick=async()=>{
   }finally{
     feedback.className=feedback.textContent?'error':'';
     start.disabled=false;
+    if(sampleScene) sampleScene.disabled=false;
     start.querySelector('span').textContent='再试一次';
     document.getElementById('result').scrollIntoView({block:'nearest'});
   }

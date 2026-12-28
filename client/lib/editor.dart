@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'style.dart';
 
-Future<String?> editTitle(BuildContext context, {String? current}) {
-  var title = current ?? '';
+Future<String?> editTitle(BuildContext context, {required String current}) {
+  var title = current;
   return showDialog<String>(
     context: context,
     builder: (ctx) {
@@ -12,15 +12,12 @@ Future<String?> editTitle(BuildContext context, {String? current}) {
         scrollable: true,
         insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         actionsPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-        title: Text(current == null ? '给新书起个名字' : '修改书名'),
+        title: const Text('修改书名'),
         content: TextFormField(
           initialValue: title,
           autofocus: true,
           maxLength: 100,
-          decoration: InputDecoration(
-            hintText: '我的回忆录',
-            helperText: current == null ? '可以先留空，以后再改。' : null,
-          ),
+          decoration: const InputDecoration(hintText: '我的回忆录'),
           onChanged: (value) => title = value,
           onFieldSubmitted: (value) => Navigator.pop(ctx, value),
         ),
@@ -31,7 +28,7 @@ Future<String?> editTitle(BuildContext context, {String? current}) {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, title),
-            child: Text(current == null ? '开始记录' : '保存'),
+            child: const Text('保存'),
           ),
         ],
       );

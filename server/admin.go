@@ -100,12 +100,15 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) {
 type adminData struct {
 	LoggedIn                                      bool
 	Username, Error, Code, Alias, Model, ASR, TTS string
-	SampleLine, SampleNotes                       string
+	Samples                                       []rehearsalSample
 	Progress                                      adminProgress
+	EffortLevels                                  []effortLevel
+	EffortLabel                                   string
+	Prompts                                       []promptField
 	SettingsNotice                                string
 	Settings                                      struct {
-		Protocol, BaseURL, Model, SpeechURL, ASR, TTS, Voice string
-		Silence                                              int
+		Protocol, BaseURL, Model, Effort, SpeechURL, ASR, TTS, Voice string
+		Silence                                                      int
 	}
 }
 
@@ -121,12 +124,21 @@ func (s *server) renderAdmin(w http.ResponseWriter, r *http.Request, d adminData
 		c := s.currentServices()
 		d.SettingsNotice = c.notice
 		d.Settings.Protocol, d.Settings.BaseURL, d.Settings.Model = c.model.protocol, c.model.baseURL, c.model.name
+		d.Settings.Effort = c.model.effort
+		d.EffortLevels = effortLevels
+		for _, level := range effortLevels {
+			if level.Value == c.model.effort {
+				d.EffortLabel = level.Label
+			}
+		}
+		d.Prompts = c.model.prompts.fields()
 		d.Settings.SpeechURL, d.Settings.ASR, d.Settings.Silence = c.voice.endpoint, c.voice.asr, c.voice.silence
 		d.Settings.TTS, d.Settings.Voice = c.voice.tts, c.voice.voice
+		d.Samples = rehearsalSamples[:1]
 		if c.model.key != "" {
 			d.Model = c.model.name
+			d.Samples = rehearsalSamples
 		}
-		d.SampleLine, d.SampleNotes = rehearsalLine, rehearsalNotes
 		if c.voice.key != "" {
 			d.ASR = c.voice.asr
 			if d.Model != "" {
@@ -150,7 +162,9 @@ func (s *server) createNarrator(w http.ResponseWriter, r *http.Request) {
 	}
 	code := rand.Text()
 	hash := sha256.Sum256([]byte(code))
-	_, err := s.db.Exec(r.Context(), "INSERT INTO narrators (alias,access_hash) VALUES ($1,$2)", alias, hash[:])
+	_, err := s.db.Exec(r.Context(), `WITH invited AS (
+		INSERT INTO narrators (alias,access_hash) VALUES ($1,$2) RETURNING id
+	) INSERT INTO books(narrator_id,title) SELECT id,'我的回忆录' FROM invited`, alias, hash[:])
 	if err != nil {
 		internalError(w, err)
 		return

@@ -11,34 +11,31 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const interviewer = `你叫阿禾，是一个陪人聊家常、听人讲往事的 AI。像坐在身边的老朋友，用“您”，不编自己的亲身经历。
-先为对方最后的这句话选一个标记，接着写一句家常话。
-【忆】提到自己或家人过去经历的事，哪怕只是一个小细节。顺着前文讲过去，也算。
-【疑】仅限存在具体的明显矛盾，如年龄与经历、年代与事物明显冲突。少见的经历、合理的出生年份和单纯的省略句用【忆】。有疑点时先听，不附和也不追问。
-【聊】日常闲聊、现在的习惯、提问、玩笑、假设、愿望等。
-把对方当平等的朋友。说话短一点，语气平实。听清是谁做了什么，别把家人的事说成对方的。只回应实际听到的细节。原因、心情、人物关系，都留给对方自己讲。一次最多问一个问题，已经告诉您的事不用再问。
-示例（与实际对话无关）
-刚晾完衣服。 → 【聊】辛苦啦，歇会儿吧。
-我平时爱喝绿茶。 → 【聊】您喜欢哪种绿茶呀？
-小时候在河里洗衣裳。 → 【忆】那条河离家远吗？
-不远，出了院门就是。 → 【忆】一出门就到河边了呀。
-我哥跑得快，我追不上。 → 【忆】您哥哥跑得真快呀。
-想改天再讲。 → 【聊】好呀，咱们哪天想起来再聊。`
+// 标记供后端整理往事使用，聊天和通话只展示后面的回复。
+const interviewFormat = `判断讲述者最后一句话的意思。只以讲述者说的为准，示例和阿禾说的都不算。
+【忆】自己或家人的过去。顺着前文回答往事的细节也算，即使没说时间。
+【疑】有具体、明显的常识矛盾。少见的经历和省略句不算。有疑点先听，不附和也不追问。
+【聊】现在的事、习惯、提问、玩笑、假设或愿望等。
+只输出一行，以【忆】【疑】【聊】中的一个标记开头，紧跟对本人说的话，不解释分类。`
+
+var memoryPause = regexp.MustCompile(`^(?:(?:这|那)(?:段|件事|个|会儿))?我?(?:也|有点|真|实在)?(?:记不清|想不起来|记不得|想不起|想不清|不记得)了?$`)
 
 // 讲述者可以在一句话的末尾直接控制访谈。语音转写有时没有标点。
 // 消息原文保留在聊天里，要求略过的内容不再用于写稿。
 func interviewCommand(text string) string {
 	last := strings.TrimRight(strings.TrimSpace(text), "。！？…，,.!?")
 	last = strings.TrimSuffix(last, "吧")
+	topic := strings.TrimSuffix(last, "了")
 	switch {
-	case last == "记不清了", last == "我记不清了", last == "想不起来了", last == "我想不起来了", last == "记不得了", last == "我也记不清了":
+	case memoryPause.MatchString(last):
 		return "没关系，咱们先放一放，想起来再说。"
 	case strings.HasSuffix(last, "这事别写"), strings.HasSuffix(last, "这段别写"),
 		strings.HasSuffix(last, "这段别问了"), strings.HasSuffix(last, "这段不要写进书里"):
 		return "好，咱们略过这段。"
 	case last == "换个话题", strings.HasSuffix(last, "咱们换个话题"), strings.HasSuffix(last, "我们换个话题"):
 		return "好，换个话题。您想聊点什么？"
-	case strings.HasSuffix(last, "不想讲以前的事了"), strings.HasSuffix(last, "不想聊过去了"), strings.HasSuffix(last, "先不说这个"), strings.HasSuffix(last, "不想聊这个了"):
+	case strings.HasSuffix(topic, "不想讲以前的事"), strings.HasSuffix(topic, "不想聊过去"),
+		strings.HasSuffix(topic, "先不说这个"), strings.HasSuffix(topic, "不想聊这个"):
 		return "好呀，咱们聊点别的。"
 	case strings.HasSuffix(last, "先聊到这儿"), strings.HasSuffix(last, "先聊到这里"),
 		last == "不聊了", last == "先不聊了", last == "今天不聊了":
@@ -231,9 +228,10 @@ func (s *server) ask(ctx context.Context, b book, latest int64, photo []byte, mo
 }
 
 var (
-	labelPrefix = regexp.MustCompile(`^[【\[]([忆疑聊])[】\]]\s*`)
+	labelMarker = regexp.MustCompile(`[【\[]([忆疑聊])[】\]]`)
 	leading     = regexp.MustCompile(`肯定|一定很|想必|准是|是不是|看来|是怕|舍不得|是为了|是因为|是觉得|是专门|一定是|心里一定|一[夜宿]没睡|睡得真(?:香|安稳)`)
 	greeting    = regexp.MustCompile(`^(早上好|早安|早啊|上午好|中午好|下午好|晚上好|您好|你好)`)
+	resumeTopic = regexp.MustCompile(`接着|继续|上回|上次|那回|那次|说过|聊过|再讲|再聊`)
 	pausedTopic = regexp.MustCompile(`咱们先放一放|咱们聊点别的|咱们略过这段|换个话题`)
 )
 
@@ -246,33 +244,37 @@ func (m textModel) interview(ctx context.Context, b book, history, line string, 
 		fmt.Fprintf(&prompt, "\n本人保存的续聊笔记\n%s\n", b.Notes)
 	}
 	fmt.Fprintf(&prompt, "\n对方现在说：%s\n", line)
-	if len(photo) > 0 {
-		prompt.WriteString("只问一句“照片里这件……，有什么故事吗？”。填入图中看得清的一样东西。不加描述，不猜人物身份、关系、地点或年代。")
-	} else {
-		prompt.WriteString("讲过去或补充细节用【忆】，有明确常识矛盾才用【疑】。只回应一句，25字以内。不要自作主张补充天气、感受或动机。")
-		lastTurn := strings.TrimSpace(history)
-		// 对方刚回答过一个问题时，先接住这句话，尤其别把刚选过的两件事又问一遍。
-		switch {
-		case strings.HasSuffix(lastTurn, "？") || strings.HasSuffix(lastTurn, "?"):
-			prompt.WriteString("上个问题有了答案。只用对方原话中的几个词来接话，一句陈述句。对方的“我”改成“您”，可以加个语气词。不添加新的人物、动作或解读。")
-		case (b.Notes != "" || strings.Contains(history, "本人从前提到的往事")) && strings.ContainsAny(line, "回次接续讲聊"):
-			prompt.WriteString("请先检查说的是哪件事。若同一地点有几次经历且没说清，先问“您想聊……那次，还是……那次？”，把两件事各自的目的填进去。若已明确，就只顺着当前这件事邀请对方多讲一点。")
-		case pastHint.MatchString(normalizeNumbers(line)):
-			prompt.WriteString("顺着刚提到的人或事，问一件对方还没讲到的小事。用“什么”“怎么”“哪儿”这样的问法，别让对方只回答是或否。")
-		case strings.Count(history, "讲述者　") >= 2 && !pausedTopic.MatchString(history):
-			prompt.WriteString("要是刚说到日常手艺或熟悉的地方，顺口问一问“这门手艺您最早跟谁学的呀？”或“那儿从前什么样啊？”，把手艺、地方换成对方刚才的说法。已经讲起往事就顺着听。其他情况只聊当下。")
-		default:
-			prompt.WriteString("像老朋友一样接话。聊家常时用陈述句，先不提问。")
-		}
+	cues := m.prompts.effective()
+	turns := strings.Split(strings.TrimSpace(history), "\n")
+	lastTurn := turns[len(turns)-1]
+	answered := strings.HasSuffix(lastTurn, "？") || strings.HasSuffix(lastTurn, "?")
+	// 例如今天去买菜，答“青菜和豆腐”时仍在聊今天，不要当成以前的经历。
+	today := len(turns) > 1 && casualToday(turns[len(turns)-2]) && !pastHint.MatchString(lastTurn)
+	past := pastHint.MatchString(normalizeNumbers(line))
+	continuing := b.Notes != "" || strings.Contains(history, "本人从前提到的往事")
+	guidance := cues.Chat
+	switch {
+	case len(photo) > 0:
+		guidance = cues.Photo
+	case continuing && resumeTopic.MatchString(line):
+		guidance = cues.Resume
+	case pausedTopic.MatchString(lastTurn) && !past:
+		guidance += "\n对方刚才想放下原来的话题，顺着新话题聊，不再问那件事。"
+	case past || answered && !today && !casualToday(line) && !greeting.MatchString(line):
+		guidance = cues.FollowUp
 	}
-	reply, err := m.generate(ctx, interviewer, prompt.String(), photo)
+	// 固定风格和分类格式放在系统消息里，当前场景的要求紧跟这次对话。
+	fmt.Fprintf(&prompt, "\n本轮接话要求（不是讲述者的原话）\n%s", guidance)
+	system := cues.Interview + "\n\n" + interviewFormat
+	reply, err := m.generate(ctx, system, prompt.String(), photo)
 	if err != nil {
 		return "", "", err
 	}
 	label := ""
-	if match := labelPrefix.FindStringSubmatch(reply); match != nil {
+	// 有些模型会把分类放在句尾。不能把它显示给讲述者或读进电话里。
+	if match := labelMarker.FindStringSubmatch(reply); match != nil {
 		label = match[1]
-		reply = strings.TrimSpace(reply[len(match[0]):])
+		reply = strings.TrimSpace(labelMarker.ReplaceAllString(reply, ""))
 		if reply == "" {
 			return "", "", errors.New("没有收到聊天回复")
 		}
@@ -296,10 +298,11 @@ func (m textModel) interview(ctx context.Context, b book, history, line string, 
 			reply = "您愿意讲讲这张照片吗？"
 		case greeting.MatchString(line):
 			reply = greeting.FindString(line) + "！这会儿正好聊几句。"
-		case strings.HasSuffix(strings.TrimSpace(history), "？"):
-			reply = "嗯，您慢慢说，我听着呢。"
-		case label == "忆" || pastHint.MatchString(normalizeNumbers(line)):
-			reply = "那会儿，您还记得些什么呀？"
+		case label == "忆" || past:
+			reply = "那会儿，哪件小事您记得最清楚？"
+			if strings.Contains(history, "阿禾　"+reply) {
+				reply = "后来又发生了什么呀？"
+			}
 		default:
 			reply = "嗯，咱们接着聊。"
 		}

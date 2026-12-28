@@ -86,19 +86,19 @@ func (s *server) suggest(w http.ResponseWriter, r *http.Request, b book) {
 		problem(w, 503, "还没有启用文字模型，可以先自己写。")
 		return
 	}
+	prompts := model.prompts.effective()
 	var instruction string
 	switch part {
 	case "notes":
-		instruction = "你在做中文口述史原文摘录。选取原话，保留讲述者的措辞。"
+		instruction = prompts.Notes
 	case "draft", "revision", "memoir", "memoir-revision":
-		instruction = `请用讲述者本人的口吻写中文回忆录。只写材料能证实的事。把说的是同一件事的句子放在一起，去掉聊天里的重复、指图用语和改口过程。按时间先后分段，每段聚焦一件事。
-用后来的明确更正取代早先的猜测。未确定的时间可以不写，别推算年龄、猜测世纪。保留称呼和有个人味道的词。直接引语必须是原话。别添加新人物、对话、动作、感受或原因。只输出第一人称的正文。`
+		instruction = prompts.Draft
 		if strings.HasSuffix(part, "revision") {
 			if strings.TrimSpace(b.Draft) == "" {
 				problem(w, 400, "请先保存一份书稿，再根据现稿修订。")
 				return
 			}
-			instruction += "\n现稿里改过的说法优先于素材。只修正已经核实的事实，补上同一件事的新细节。"
+			instruction += "\n" + prompts.Revision
 		}
 	default:
 		problem(w, 404, "找不到这项操作。")
@@ -164,24 +164,19 @@ func (s *server) suggest(w http.ResponseWriter, r *http.Request, b book) {
 		return
 	}
 	material := input.String()
-	switch part {
-	case "notes":
-		input.WriteString("\n给下一次采访留一份摘录笔记。优先摘录本人最新更正的整句话，忽略先前说错的时间。挑三句以内，原样照抄，不要转换年份或改写。每行前面放材料编号〔数字〕，只输出笔记。")
-	case "draft", "memoir":
-		input.WriteString("\n请把这些经历写成一段或几段连贯的回忆录。讲不同的事时另起一段。省去说明、编号、标题和 Markdown。")
-	case "revision", "memoir-revision":
+	if strings.HasSuffix(part, "revision") {
 		var in struct{ Instruction string }
 		if r.ContentLength != 0 && !receive(w, r, &in) {
 			return
 		}
 		material += "\n" + b.Draft + "\n" + in.Instruction
-		fmt.Fprintf(&input, "\n本人改过的现稿\n%s\n\n请在现稿上修订，补充与这段往事相关的新细节，保留本人的原句和用词。", b.Draft)
+		fmt.Fprintf(&input, "\n本人改过的现稿\n%s\n", b.Draft)
 		if note := strings.TrimSpace(in.Instruction); note != "" {
-			fmt.Fprintf(&input, "\n本人这次的修订要求，请优先照办\n%s", note)
+			fmt.Fprintf(&input, "\n本人这次的修订要求\n%s", note)
 		}
 	}
 	if len(photos) > 0 {
-		instruction += "\n图像按编号附在材料后面，供核对图注。只写讲述者明确确认的事情，不要从画面推测。"
+		instruction += "\n图像按编号附在材料后面。"
 	}
 	answer, err := model.generate(r.Context(), instruction, input.String(), photos...)
 	if err != nil {

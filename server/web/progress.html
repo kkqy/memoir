@@ -20,7 +20,7 @@
   <div>
     <span class="stat-label">{{template "icon" "book"}}已有书稿</span>
     <b>{{.Total.Drafts}}<small>本</small></b>
-    <span>共 {{.Books}} 本回忆录</span>
+    <span>正文共 {{.Total.Characters}} 字</span>
   </div>
 </section>
 <section class="panel" aria-label="讲述者名单">
@@ -100,8 +100,8 @@
   <p class="muted">{{len .People}} 位讲述者　{{.Active}} 位已启用　{{.Paused}} 位已暂停</p>
   {{template "counts" .Total}}
   <section class="drafts">
-    <h3>回忆录 {{.Books}} 本</h3>
-    <p class="muted">已保存书稿 {{.Total.Drafts}} 本，正文共 {{.Total.Characters}} 字。</p>
+    <h3>已保存书稿 {{.Total.Drafts}} 本</h3>
+    <p class="muted">正文共 {{.Total.Characters}} 字。</p>
   </section>
 </template>
 {{range .People}}
@@ -109,19 +109,7 @@
   <p class="muted">{{template "day" .Joined}} 加入　{{if .Total.Last}}最近讲述 {{end}}{{template "last" .Total.Last}}</p>
   {{template "counts" .Total}}
   <section class="drafts">
-    <h3>回忆录 {{len .Books}} 本</h3>
-    {{if .Books}}
-    <p class="muted">已保存书稿 {{.Total.Drafts}} 本，正文共 {{.Total.Characters}} 字。</p>
-    {{range .Books}}
-    <div class="volume">
-      <div class="row"><strong>第 {{.Number}} 本</strong><span>{{if .Characters}}书稿 {{.Characters}} 字{{else}}尚未保存书稿{{end}}</span></div>
-      <p class="muted">{{template "day" .Started}} 创建</p>
-      <p>素材 {{.Materials}} 条　已整理 {{.Stories}} 段　待核对 {{.Pending}} 段</p>
-    </div>
-    {{end}}
-    {{else}}
-    <p class="muted">还没有创建回忆录。</p>
-    {{end}}
+    <h3>{{if .Total.Characters}}已保存书稿 {{.Total.Characters}} 字{{else}}尚未保存书稿{{end}}</h3>
   </section>
 </template>
 {{end}}

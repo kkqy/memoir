@@ -19,6 +19,20 @@ var rehearsalPCM []byte
 const rehearsalLine = "今天再讲讲去武汉那回。"
 const rehearsalNotes = "一九八三年去武汉考试。一九八四年九月，爸送我去武汉报到。"
 
+type rehearsalSample struct {
+	Scene, Title, Notes, History, Line, Hint string
+}
+
+// 只接受场景名。试访中的笔记、对话都来自下面的虚构样例。
+var rehearsalSamples = []rehearsalSample{
+	{Scene: "resume", Title: "接着上次聊", Notes: rehearsalNotes, Line: rehearsalLine,
+		Hint: "看看阿禾能否分清这两趟行程。"},
+	{Scene: "follow_up", Title: "追问往事", History: "讲述者　我以前在纺织厂上班。\n阿禾　您在厂里做什么呢？\n",
+		Line: "我看三台织布机，刚上班的时候老断线。", Hint: "看看阿禾会顺着哪个细节往下问。"},
+	{Scene: "chat", Title: "聊家常", Line: "我做面条从来不用买来的面，都是自己和的。",
+		Hint: "听听阿禾怎么从家常小事聊起。"},
+}
+
 type rehearsalResult struct {
 	Transcript    string `json:"transcript,omitempty"`
 	Reply         string `json:"reply,omitempty"`
@@ -110,8 +124,21 @@ func (s *server) rehearsal(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	var out rehearsalResult
 	var err error
-	line := rehearsalLine
-	if c.voice.key != "" {
+	sample := rehearsalSamples[0]
+	if scene := r.PostFormValue("scene"); scene != "" {
+		for _, candidate := range rehearsalSamples {
+			if candidate.Scene == scene {
+				sample = candidate
+			}
+		}
+		if sample.Scene != scene || c.model.key == "" && scene != "resume" {
+			problem(w, 400, "请选择可用的试访样例。")
+			return
+		}
+	}
+	line := sample.Line
+	useVoice := c.voice.key != "" && sample.Scene == "resume"
+	if useVoice {
 		out.Transcript, out.RecognitionMS, err = c.voice.tryRecognition(ctx)
 		if err != nil {
 			out.Error = "样音没有转写成功，请检查语音识别配置和服务权限。"
@@ -122,15 +149,18 @@ func (s *server) rehearsal(w http.ResponseWriter, r *http.Request) {
 	}
 	if c.model.key != "" {
 		start := time.Now()
-		b := book{Title: "我走过的路", Notes: rehearsalNotes}
-		out.Reply, _, err = c.model.interview(ctx, b, "", line, nil)
+		b := book{Title: "我走过的路", Notes: sample.Notes}
+		out.Reply, _, err = c.model.interview(ctx, b, sample.History, line, nil)
 		if err != nil {
 			out.Error = "没有收到采访者的回复，请检查文字模型的地址、协议和权限。"
+			if c.model.effort != "" {
+				out.Error += "如果模型不支持所选思考等级，请改为跟随模型默认设置后再试。"
+			}
 			send(w, 502, out)
 			return
 		}
 		out.ReplyMS = time.Since(start).Milliseconds()
-		if c.voice.key != "" {
+		if useVoice {
 			var pcm []byte
 			start = time.Now()
 			err = c.voice.speak(ctx, out.Reply, func(chunk []byte) error {

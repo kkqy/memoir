@@ -1,0 +1,131 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+)
+
+func TestPromptSettings(t *testing.T) {
+	s := database(t)
+	if err := s.loadServices(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	h := s.routes()
+	cookie := adminForm(t, h, "/admin/login", url.Values{"username": {s.username}, "password": {s.password}}, nil).Result().Cookies()[0]
+	const path = "/admin/prompts"
+	form := url.Values{"follow_up": {"  问一件小事。\r\n等对方回答。  "}, "chat": {"聊聊日常。"}}
+	if w := adminForm(t, h, path, form, nil); w.Code != 303 {
+		t.Fatal("未登录可以修改提示词")
+	}
+	if w := adminForm(t, h, path, form, cookie); w.Code != 204 {
+		t.Fatalf("尚未启用模型时无法调整提示词 %s", w.Body)
+	}
+	config := url.Values{"llm_model": {"demo"}, "llm_api_key": {"model-key"}, "llm_reasoning_effort": {"medium"}, "dashscope_api_key": {"voice-key"}}
+	if w := adminForm(t, h, "/admin/services", config, cookie); w.Code != 204 {
+		t.Fatal(w.Body)
+	}
+	before := s.currentServices()
+	if before.model.prompts.FollowUp != "问一件小事。\n等对方回答。" || before.model.prompts.Chat != "聊聊日常。" {
+		t.Fatal("设置模型后没有保留先前自定义的提示词")
+	}
+	defaults := promptSet{}.effective()
+	form.Set("follow_up", strings.ReplaceAll(defaults.FollowUp, "\n", "\r\n"))
+	form.Set("chat", " ")
+	form.Set("notes", "保留原有称呼。")
+	if w := adminForm(t, h, path, form, cookie); w.Code != 204 {
+		t.Fatal(w.Body)
+	}
+	want := before
+	want.model.prompts = promptSet{Notes: "保留原有称呼。"}
+	if s.currentServices() != want || s.model.prompts.effective().FollowUp != defaults.FollowUp {
+		t.Fatal("恢复默认后仍保留了旧的提示词，或修改了其他设置")
+	}
+	if before.model.prompts.Chat != "聊聊日常。" {
+		t.Fatal("已接通的通话不应使用后来修改的提示词")
+	}
+	restart := &server{db: s.db}
+	if err := restart.loadServices(t.Context()); err != nil || restart.currentServices() != want {
+		t.Fatalf("重启后提示词或服务设置丢失 %v", err)
+	}
+}
+
+func TestPromptScenes(t *testing.T) {
+	s := database(t)
+	code, bid := trial(t, s)
+	type modelInput struct {
+		Instructions string
+		Input        json.RawMessage
+	}
+	inputs := make(chan modelInput, 1)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req modelInput
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Error(err)
+		}
+		inputs <- req
+		// 实测有小模型把分类放在回复末尾。语音和聊天都不该读出这个标记。
+		io.WriteString(w, `{"output":[{"type":"message","content":[{"type":"output_text","text":"当时您怎么做的呀？\n【忆】"}]}]}`)
+	}))
+	defer upstream.Close()
+	s.services = servicesFromForm(url.Values{"llm_protocol": {"openai_responses"}, "llm_model": {"demo"}, "llm_base_url": {upstream.URL}, "llm_api_key": {"test"}})
+	h := s.routes()
+	cookie := adminForm(t, h, "/admin/login", url.Values{"username": {s.username}, "password": {s.password}}, nil).Result().Cookies()[0]
+	form := url.Values{
+		"interview": {"自定语气"}, "follow_up": {"自定追问"}, "chat": {"自定闲聊"}, "resume": {"自定续聊"},
+		"photo": {"自定照片"}, "notes": {"自定笔记"}, "draft": {"自定写稿"}, "revision": {"自定修订"},
+	}
+	if w := adminForm(t, h, "/admin/prompts", form, cookie); w.Code != 204 {
+		t.Fatal(w.Body)
+	}
+	check := func(instruction string, content ...string) {
+		t.Helper()
+		select {
+		case req := <-inputs:
+			if req.Instructions != instruction {
+				t.Fatalf("场景指令有误 %s", req.Instructions)
+			}
+			for _, text := range content {
+				if !strings.Contains(string(req.Input), text) {
+					t.Fatalf("本轮提示词或上下文有误，缺少 %s", text)
+				}
+			}
+		default:
+			t.Fatal("没有请求模型")
+		}
+	}
+	for _, sample := range rehearsalSamples {
+		w := adminForm(t, h, "/admin/rehearsal", url.Values{"scene": {sample.Scene}}, cookie)
+		if w.Code != 200 || !strings.Contains(w.Body.String(), "当时您怎么做的呀？") || strings.Contains(w.Body.String(), "【忆】") {
+			t.Fatalf("试访回应异常 %s", w.Body)
+		}
+		check("自定语气\n\n"+interviewFormat, form.Get(sample.Scene), sample.Line)
+	}
+	m := s.currentServices().model
+	if _, _, err := m.interview(t.Context(), book{}, "讲述者　今天去买菜了。\n阿禾　买了什么？\n", "青菜和豆腐。", nil); err != nil {
+		t.Fatal(err)
+	}
+	check("自定语气\n\n"+interviewFormat, "自定闲聊", "青菜和豆腐")
+	_, label, err := m.interview(t.Context(), book{}, "阿禾　这是在哪里？\n", "小时候住的地方", []byte("照片"))
+	if err != nil || label != "忆" {
+		t.Fatalf("聊照片时没有正确分类 %s %v", label, err)
+	}
+	check("自定语气\n\n"+interviewFormat, "自定照片", "input_image")
+
+	path := fmt.Sprintf("/api/books/%d", bid)
+	id, err := s.add(t.Context(), bid, "text", "小时候在码头住。", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request(t, h, code, "PATCH", fmt.Sprintf("%s/entries/%d", path, id), map[string]bool{"selected": true}, 204)
+	request(t, h, code, "PATCH", path, map[string]string{"draft": "我在码头住过。"}, 200)
+	for part, instruction := range map[string]string{"notes": "自定笔记", "memoir": "自定写稿", "revision": "自定写稿\n自定修订"} {
+		request(t, h, code, "POST", path+"/suggest/"+part, nil, 200)
+		check(instruction, "小时候在码头住。")
+	}
+}

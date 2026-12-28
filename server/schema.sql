@@ -12,6 +12,9 @@ CREATE TABLE IF NOT EXISTS interview_services (
     tts_model text NOT NULL,
     tts_voice text NOT NULL
 );
+ALTER TABLE interview_services ADD COLUMN IF NOT EXISTS llm_reasoning_effort text NOT NULL DEFAULT '';
+-- 只保存管理员改过的提示词，其他场景随版本使用内置文案。
+ALTER TABLE interview_services ADD COLUMN IF NOT EXISTS llm_prompts jsonb NOT NULL DEFAULT '{}';
 
 -- 试访码只保存摘要，管理员不能在后台翻阅口述、照片和书稿。
 CREATE TABLE IF NOT EXISTS narrators (
@@ -30,7 +33,9 @@ CREATE TABLE IF NOT EXISTS books (
     draft text NOT NULL DEFAULT '',
     created_at timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS books_by_narrator ON books(narrator_id, id);
+
+-- 邀请讲述者时创建回忆录，同一讲述者只能拥有一本。
+CREATE UNIQUE INDEX IF NOT EXISTS one_memoir_per_narrator ON books(narrator_id);
 
 -- 试访阶段随原文保存缩小后的照片。音频仅用于识别，不保留原声。
 CREATE TABLE IF NOT EXISTS entries (

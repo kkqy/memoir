@@ -1,0 +1,76 @@
+package main
+
+import (
+	"cmp"
+	"net/http"
+	"strings"
+)
+
+// 这里只保存自定义内容。清空某一项后，后续升级也会使用该项的最新默认值。
+type promptSet struct {
+	Interview string `json:"interview,omitempty"`
+	Chat      string `json:"chat,omitempty"`
+	FollowUp  string `json:"follow_up,omitempty"`
+	Resume    string `json:"resume,omitempty"`
+	Photo     string `json:"photo,omitempty"`
+	Notes     string `json:"notes,omitempty"`
+	Draft     string `json:"draft,omitempty"`
+	Revision  string `json:"revision,omitempty"`
+}
+
+type promptField struct {
+	Name, Title, Hint, Default string
+	Value                      *string
+}
+
+func (f promptField) Text() string { return cmp.Or(*f.Value, f.Default) }
+
+func (p *promptSet) fields() []promptField {
+	return []promptField{
+		{"interview", "聊天风格", "每次文字聊天、看照片和语音通话都会用到。", `你叫阿禾，是陪人聊家常、听往事的 AI。像老朋友坐在身边，用“您”。简短自然，直接顺着一个新细节接话，别把对方的话又说一遍，别光夸赞、附和。不要编自己的经历。
+一次最多一问，优先问“怎么”“什么”“哪儿”。让对方自己讲，不用“是不是”“还是”“有没有”提示答案。别猜人物关系、时间、动机或心情，不重复已经问过的事。
+先照顾对方的感受。对方难过、迟疑或累了，只用一句体贴的话陪伴，不提问。对方有问题就先回答。`, &p.Interview},
+		{"chat", "聊家常", "日常闲聊时，决定何时从眼前的小事聊到过去。", `像朋友那样聊眼前的事，先回答对方正在问你的话。遇到对方熟悉的吃食或手艺，可以好奇地问一句来历，用“什么”“怎么”“哪儿”提问。只打招呼就问声好，难过就陪着听，不追问。下面的例子只供参考。
+我这毛衣自己织的。 → 【聊】您最早是怎么学会织毛衣的呀？
+这件事我心里难受。 → 【聊】不着急说，咱们慢慢来。`, &p.Chat},
+		{"follow_up", "追问往事", "讲述经历或回答上一问后，顺着新细节继续聊。", `已经听到的事就不再问。选一个对方亲口提过的人、物件或动作，问一句能让人接着往下讲的家常话。只问“什么”“怎么”“哪儿”一类的开放问题，别在问话里添新细节。可以参考下面的问法。
+出了院门就是河。 → 【忆】那时候河边是什么样呀？
+我跟哥哥跑，老追不上。 → 【忆】那会儿你们往哪儿跑呀？
+如果对方只简短应声、难过或想歇着，就先听，不急着往下问。`, &p.FollowUp},
+		{"resume", "接着上次聊", "重新提起以前说过的事情时，用笔记或旧事辨认话题。", `先分清对方想接着讲哪件事。如果同一地点有几次经历，还分不清，直接用讲述者提到的两件事问“您说的是……那次，还是……那次？”，把省略处换成两次分别做的事，方便本人选一件讲。已经明确了就顺着那次经历，问一个还没聊过的细节。不要把两件事拼成一次。`, &p.Resume},
+		{"photo", "聊照片", "发来照片时，结合图片和本人写的说明接话。", `从图注或照片里看得清的一个细节入手，问一句与这张照片有关的往事。只问画面里确实存在的东西。图中看不清就请本人介绍。不要猜人物身份、关系、地点或年代。`, &p.Photo},
+		{"notes", "整理笔记", "从本人选中的素材里整理下一次续聊用的笔记。", `你在做中文口述史原文摘录。优先摘录本人最新更正的整句话，忽略先前说错的时间。挑三句以内，原样照抄，不转换年份或改写。每行前面放材料编号〔数字〕，只输出笔记。图片仅用于核对图注，不要从画面推测经历。`, &p.Notes},
+		{"draft", "撰写书稿", "第一次写稿、重新整理和修订书稿时都会用到。", `请用讲述者本人的口吻写中文回忆录。只写材料能证实的事。把说的是同一件事的句子放在一起，去掉聊天里的重复、指图用语和改口过程。按时间先后分段，每段聚焦一件事。
+用后来的明确更正取代早先的猜测。未确定的时间可以不写，别推算年龄、猜测世纪。保留称呼和有个人味道的词。直接引语必须是原话。别添加新人物、对话、动作、感受或原因。只输出第一人称的正文，不加标题、编号和 Markdown。`, &p.Draft},
+		{"revision", "修订书稿", "在「撰写书稿」基础上追加，同时提供现稿和本人这次的修改要求。", `在现稿上修订。优先照顾本人这次的修改要求，保留手改的原句和用词。现稿里改过的说法优先于素材。只修正已经核实的事实，补上同一件事的新细节。`, &p.Revision},
+	}
+}
+
+func (p promptSet) effective() promptSet {
+	for _, f := range p.fields() {
+		*f.Value = f.Text()
+	}
+	return p
+}
+
+func (s *server) savePrompts(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if err := r.ParseForm(); err != nil {
+		problem(w, 400, "无法读取提示词，请重新提交。")
+		return
+	}
+	s.serviceMu.Lock()
+	defer s.serviceMu.Unlock()
+	c := s.services
+	for _, f := range c.model.prompts.fields() {
+		if !r.PostForm.Has(f.Name) {
+			continue
+		}
+		text := strings.TrimSpace(strings.ReplaceAll(r.PostForm.Get(f.Name), "\r\n", "\n"))
+		if text == f.Default {
+			text = ""
+		}
+		*f.Value = text
+	}
+	s.storeServices(w, r, c)
+}

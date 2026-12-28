@@ -39,9 +39,7 @@ void main() {
       switch ((req.method, req.url.path)) {
         case ('GET', '/api/books'):
           response = {
-            'books': [
-              {...book, 'entries': 1},
-            ],
+            'book': {...book, 'entries': 1},
             'ai': true,
             'speech': true,
             'call': true,
@@ -294,7 +292,6 @@ void main() {
     final book = {'id': 5, 'title': '我的回忆录', 'notes': '', 'draft': ''};
     final waiting = Completer<void>();
     Json? exclude;
-    int created = 0;
     const body = '我第一次离家是去武汉读书。';
     const reply = '那时候，是谁送您去的？';
     final api = MemoirApi(
@@ -304,11 +301,7 @@ void main() {
         Json response;
         switch ((req.method, req.url.path)) {
           case ('GET', '/api/books'):
-            response = {'books': [], 'ai': true, 'speech': true, 'call': true};
-          case ('POST', '/api/books'):
-            created++;
-            expect(jsonDecode(utf8.decode(req.bodyBytes)), {'title': '我的回忆录'});
-            response = book;
+            response = {'book': book, 'ai': true, 'speech': true, 'call': true};
           case ('GET', '/api/books/5'):
             response = {'book': book, 'entries': entries};
           case ('POST', '/api/books/5/entries'):
@@ -340,7 +333,6 @@ void main() {
     );
     await tester.pumpWidget(MemoirApp(initialApi: api));
     await tester.pumpAndSettle();
-    expect(created, 1);
     expect(find.text('AI 陪伴'), findsOneWidget);
     expect(find.textContaining('今天过得'), findsOneWidget);
     expect(find.text('我的回忆录'), findsNothing);

@@ -24,11 +24,7 @@ void main() {
       client: MockClient((req) async {
         switch (req.url.path) {
           case '/api/books':
-            return reply({
-              'books': [book],
-              'watch_services': true,
-              ...off,
-            });
+            return reply({'book': book, 'watch_services': true, ...off});
           case '/api/books/7':
             loads++;
             return reply({

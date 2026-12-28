@@ -8,7 +8,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'api.dart';
 import 'book.dart';
-import 'editor.dart';
 import 'style.dart';
 
 const _storage = FlutterSecureStorage();
@@ -96,7 +95,7 @@ class _MemoirAppState extends State<MemoirApp> {
               onSignIn: _changeAccount,
               invitation: invitation,
             )
-          : Shelf(api: api!, onExit: () => _changeAccount(null)),
+          : _ChatSession(api: api!, onExit: () => _changeAccount(null)),
     );
   }
 }
@@ -276,17 +275,17 @@ class _SignInState extends State<SignIn> {
   }
 }
 
-class Shelf extends StatefulWidget {
-  const Shelf({super.key, required this.api, required this.onExit});
+class _ChatSession extends StatefulWidget {
+  const _ChatSession({required this.api, required this.onExit});
   final MemoirApi api;
   final VoidCallback onExit;
   @override
-  State<Shelf> createState() => _ShelfState();
+  State<_ChatSession> createState() => _ChatSessionState();
 }
 
-class _ShelfState extends State<Shelf> with WidgetsBindingObserver {
+class _ChatSessionState extends State<_ChatSession>
+    with WidgetsBindingObserver {
   Json? data;
-  int? current;
   String? error;
   bool watching = false;
   Timer? retry;
@@ -345,18 +344,12 @@ class _ShelfState extends State<Shelf> with WidgetsBindingObserver {
     }
   }
 
-  Future<Json> _create(String title) =>
-      widget.api.request('', method: 'POST', data: {'title': title});
-
   Future<void> _load() async {
     try {
-      final shelf = await widget.api.request('');
-      final books = (shelf['books'] as List).cast<Json>();
-      final book = books.isEmpty ? await _create('我的回忆录') : books.first;
+      final response = await widget.api.request('');
       if (!mounted) return;
       setState(() {
-        data = shelf;
-        current = book['id'];
+        data = response;
         error = null;
       });
       _watchServices();
@@ -365,69 +358,15 @@ class _ShelfState extends State<Shelf> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _switchBook() async {
-    try {
-      final shelf = await widget.api.request('');
-      if (!mounted) return;
-      final books = (shelf['books'] as List).cast<Json>();
-      final id = await showModalBottomSheet<int>(
-        context: context,
-        showDragHandle: true,
-        useSafeArea: true,
-        isScrollControlled: true,
-        builder: (ctx) => SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
-            children: [
-              for (final (index, book) in books.indexed)
-                ListTile(
-                  leading: BookCover(width: 32, index: index),
-                  title: Text(book['title']),
-                  selected: book['id'] == current,
-                  trailing: book['id'] == current
-                      ? const Icon(Icons.check_rounded)
-                      : null,
-                  onTap: () => Navigator.pop(ctx, book['id']),
-                ),
-              ListTile(
-                leading: const Icon(Icons.add_rounded),
-                title: const Text('另写一本'),
-                onTap: () => Navigator.pop(ctx, 0),
-              ),
-            ],
-          ),
-        ),
-      );
-      if (!mounted || id == null) return;
-      int next = id;
-      if (next == 0) {
-        final title = await editTitle(context);
-        if (title == null || !mounted) return;
-        next = (await _create(title))['id'];
-      }
-      if (!mounted) return;
-      setState(() {
-        if (data!['watch_services'] != true) data = shelf;
-        current = next;
-      });
-      _watchServices();
-    } catch (e) {
-      if (mounted) tell(context, messageFor(e));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (current != null) {
+    if (data != null) {
       return BookPage(
-        key: ValueKey(current),
         api: widget.api,
-        id: current!,
+        id: data!['book']['id'],
         ai: data!['ai'],
         speech: data!['speech'],
         call: data!['call'],
-        onSwitch: _switchBook,
         onExit: widget.onExit,
       );
     }

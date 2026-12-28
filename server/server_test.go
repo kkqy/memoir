@@ -131,12 +131,25 @@ func TestAdminAndSeparation(t *testing.T) {
 		t.Fatalf("未返回试访码 %s", w.Body)
 	}
 	token := code[1]
-	var b book
-	if err := json.Unmarshal(request(t, h, token, "POST", "/api/books", map[string]string{"title": "我的私稿"}, 201), &b); err != nil {
-		t.Fatal(err)
+	var home struct{ Book book }
+	if err := json.Unmarshal(request(t, h, token, "GET", "/api/books", nil, 200), &home); err != nil ||
+		home.Book.ID == 0 || home.Book.Title != "我的回忆录" {
+		t.Fatalf("邀请后没有自动创建唯一一本回忆录 %v %v", home, err)
 	}
+	tag, err := s.db.Exec(t.Context(), "INSERT INTO books(narrator_id,title) SELECT narrator_id,'重复' FROM books WHERE id=$1 ON CONFLICT DO NOTHING", home.Book.ID)
+	if err != nil || tag.RowsAffected() != 0 {
+		t.Fatal("数据库允许同一讲述者再建一本回忆录")
+	}
+	b := home.Book
 	other, _ := trial(t, s)
 	path := fmt.Sprintf("/api/books/%d", b.ID)
+	b.Title = "我的私稿"
+	request(t, h, token, "PATCH", path, map[string]string{"title": b.Title, "draft": "第一段正文"}, 200)
+	request(t, h, token, "POST", "/api/books", map[string]string{"title": "另外一本"}, 405)
+	raw := string(request(t, h, token, "GET", path, nil, 200))
+	if !strings.Contains(raw, b.Title) || !strings.Contains(raw, "第一段正文") {
+		t.Fatal("尝试另建回忆录时改动了原稿")
+	}
 	request(t, h, other, "GET", path, nil, 404)
 	request(t, h, other, "PATCH", path, map[string]string{"draft": "覆盖"}, 404)
 	request(t, h, other, "GET", path+"/export/epub", nil, 404)
@@ -370,6 +383,8 @@ func TestInterviewCommands(t *testing.T) {
 	s.model = textModel{key: "test", name: "demo", baseURL: upstream.URL, protocol: "openai_chat"}
 	for _, tc := range []struct{ line, reply string }{
 		{"后来我偷偷哭了，这事别写。", "好，咱们略过这段。"},
+		{"那段有点记不清了。", "没关系，咱们先放一放，想起来再说。"},
+		{"今天不想讲以前的事。", "好呀，咱们聊点别的。"},
 		{"我记不清了咱们换个话题吧", "好，换个话题。您想聊点什么？"},
 		{"今天先聊到这儿吧！", "好，今天先到这儿。咱们下回再聊。"},
 		{"我爸说过“这事别写”，后来把日子记在了纸上。", "您还记得什么？"},

@@ -17,7 +17,7 @@
 
 <img width="182" alt="登录" src="output/preview/登录.png"> <img width="182" alt="深色聊天" src="output/preview/深色聊天.png"> <img width="182" alt="语音通话" src="output/preview/通话.png"> <img width="182" alt="书稿" src="output/preview/书稿.png">
 
-管理网页可在[手机浏览器](output/preview/后台手机版.png)或桌面浏览器使用。可查看[调整配置](output/preview/访谈服务配置.png)、[服务试访](output/preview/服务试访.png)、[网页邀请](output/preview/邀请.png)与[手机收到邀请](output/preview/收到邀请.png)。
+管理网页可在[手机浏览器](output/preview/后台手机版.png)或桌面浏览器使用。可查看[调整配置](output/preview/访谈服务配置.png)、[编辑提示词](output/preview/提示词.png)、[服务试访](output/preview/服务试访.png)、[网页邀请](output/preview/邀请.png)与[手机收到邀请](output/preview/收到邀请.png)。
 
 ![管理员查看讲述者的素材、往事和书稿进度](output/preview/管理后台.png)
 
@@ -65,7 +65,7 @@ MEMOIR_TAG=local docker compose up -d --pull never
 
 ## 查看回忆录进度
 
-登录 `/admin/` 后，在[试访管理](output/preview/管理后台.png)首页查看全站进度。点[全站汇总](output/preview/全站汇总.png)查看文字、语音、照片各有多少。点讲述者旁边的[看进度](output/preview/讲述者进度.png)，可以看到最近一次讲述、近 7 天新增的素材、本人已选素材，以及每本书的整理情况和正文长度。[手机浏览器](output/preview/讲述者进度手机版.png)也能查看。
+登录 `/admin/` 后，在[试访管理](output/preview/管理后台.png)首页查看全站进度。点[全站汇总](output/preview/全站汇总.png)查看文字、语音、照片各有多少。每位讲述者有一本回忆录。点称呼旁边的[看进度](output/preview/讲述者进度.png)，可以看到最近一次讲述、近 7 天新增的素材、本人已选素材、已整理往事和书稿字数。[手机浏览器](output/preview/讲述者进度手机版.png)也能查看。
 
 | 页面上的数字 | 计算方式 |
 | --- | --- |
@@ -83,7 +83,7 @@ MEMOIR_TAG=local docker compose up -d --pull never
 | 使用方式 | 在管理后台填写什么 |
 | --- | --- |
 | 自己记录、按原话整理往事、选照片、编辑与导出 | 无 |
-| 和阿禾聊天、看图、梳理往事与写稿 | 在“文字与图片”中选择协议，填写模型名称和密钥。使用兼容服务时填写服务地址，看图要选支持图片的模型 |
+| 和阿禾聊天、看图、梳理往事与写稿 | 在“文字与图片”中选择协议，使用兼容服务时填写服务地址。填入密钥后点“获取模型”，搜索并选择。看图要选支持图片输入的模型 |
 | 听写后校对并发送 | 在“语音服务”中填写百炼密钥，确认服务地址与密钥所在地域匹配 |
 | 可插话的应用内通话 | 同时打开文字模型和语音服务 |
 
@@ -93,13 +93,34 @@ MEMOIR_TAG=local docker compose up -d --pull never
 | OpenAI Responses | `https://api.openai.com/v1` | `/responses` |
 | Anthropic Messages | `https://api.anthropic.com/v1` | `/messages` |
 
+**获取模型** 使用表单里的协议、地址和密钥，保存前就可以[搜索模型](output/preview/获取模型.png)。密钥已保存时，地址同源就能留空沿用。列表由服务商提供，可能包含不支持对话的模型。兼容接口不提供列表时，仍可手填模型名称。选好后点“保存配置”才会切换。
+
+**思考等级** 默认跟随模型，不附加思考参数。建议先试默认值。如果模型支持，再试“中等”，比较追问和等待时间。设置也用于看图、写稿和通话。具体档位取决于模型和服务商，部分[百炼兼容模型](https://help.aliyun.com/zh/model-studio/deep-thinking)使用不同的思考参数。如果试访失败，可先改回默认值。
+
 语音识别默认使用 `qwen3-asr-flash-realtime`，合成使用 `qwen3-tts-flash-realtime`，音色为 `Cherry`。断句停顿默认 1200 毫秒，可调到 200 至 6000 毫秒。讲述者常停下来想事情时，可以适当调大。
 
 若使用百炼北京地域，文字选 OpenAI Chat Completions，地址示例为 `https://WORKSPACE_ID.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`，语音地址示例为 `wss://WORKSPACE_ID.cn-beijing.maas.aliyuncs.com/api-ws/v1/realtime`。替换业务空间 ID，并按[百炼服务地址](https://help.aliyun.com/zh/model-studio/regions)和[兼容接口说明](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope)核对地域。两项密钥即使用同一个值，也要分别填写。
 
 已保存的密钥不会回填。留空沿用已有密钥，换服务域名、端口或传输协议时需要重新填写。勾选“清除密钥并停用”再保存即可关闭对应服务。停用其中任一项会关闭新的实时通话。
 
-“已配置”只说明设置了参数。后台的“访谈服务”可以用内置虚构样例测试转写、聊天和回话播放，体验模型能否分清两次经历。试访不会读取讲述者的资料。调用所配服务可能计费，请在所选业务空间核对权限、资费和数据处理范围。
+### 调整阿禾的问法和写作风格
+
+在 **访谈服务 → 提示词** 打开[编辑页](output/preview/提示词.png)。可在左侧切换场景，[手机版](output/preview/提示词手机版.png)从下拉框切换。改好几项后点一次“保存提示词”。只想恢复某一项时，选中它，点“恢复默认”再保存。设置全站共用，对新消息、新通话和下一次整理生效，已有聊天和书稿保持原样。
+
+| 想调整什么 | 编辑哪一项 |
+| --- | --- |
+| 称呼、语气、回答长短 | 聊天风格。文字、照片和通话都使用这一项 |
+| 怎么从今天的事聊到以前 | 聊家常 |
+| 对方回答后，怎样接着问一个细节 | 追问往事 |
+| 怎么利用笔记分清以前讲过的几件事 | 接着上次聊 |
+| 怎么根据图注和画面开口 | 聊照片 |
+| 续聊时该保留哪些原话 | 整理笔记 |
+| 书稿的口吻和组织方式 | 撰写书稿。修订时也会用到 |
+| 修改现稿时还要遵循哪些要求 | 修订书稿。会附上现稿和本人这次的修改要求 |
+
+建议先试 **追问往事**。例如写下“对方刚说到一门手艺时，问问最难学的是哪一步。一次只问一件事，记不清就先放一放。”系统会自动附上对话或素材，分类标记、明确停聊、略过和时间核对仍由后端处理。提示词只写通用要求，不要填入个人资料或密钥。
+
+回到 **访谈服务 → 样例试访**，选“聊家常”或[“追问往事”](output/preview/服务试访.png)试一段文字。选“接着上次聊”可以检查模型能否区分两次去武汉的经历，配置语音后还可试转写和播放。点“开始试访”才会调用服务，使用虚构样例，不读取讲述者资料。调用所配服务可能计费，请在所选业务空间核对权限、资费和数据处理范围。
 
 ### 已经部署过的实例
 
@@ -112,12 +133,12 @@ docker compose up -d --no-deps memoir
 
 文字、图片和语音服务只使用管理后台保存的设置。已保存到 PostgreSQL 的配置继续生效。若从未在后台保存过，请在“访谈服务 → 调整配置”中填写并保存。确认服务可用后，可从 `.env` 删除模型和语音参数。
 
-Android 0.2.1 起，在新版服务端登录后，前台聊天页会跟随设置显示或收起语音和通话入口。旧版客户端可以重新打开应用获取最新状态。
+本版采用一人一本的接口，请配套使用 Android 0.2.2 和新版服务端。[“更多”菜单](output/preview/聊天菜单.png)只保留“我的回忆录”和“退出登录”。聊天页会自动显示或收起语音和通话入口，设置变化不会清空正在输入的消息。
 
 ## 走完一次试访
 
-1. 管理员在 `/admin/` 登录，点“邀请讲述者”，填一个称呼。把生成的邀请链接私下交给本人。链接含试访码，能访问此人的所有书，生成后只展示一次。链接沿用后台当前域名，手机需要能访问它。内外网域名不同时，可用试访码和手机能访问的服务地址登录。
-2. 装好 [Android 应用](client/README.md)，打开邀请，点“打开拾光”。也可以把邀请链接粘贴进拾光。点“开始聊天”，第一次会自动建书。以后打开时回到最近聊的那一本。
+1. 管理员在 `/admin/` 登录，点“邀请讲述者”，填一个称呼。生成邀请时会同时建立这位讲述者的回忆录。把邀请链接私下交给本人。链接含试访码，能访问本人的聊天、照片和书稿，生成后只展示一次。链接沿用后台当前域名，手机需要能访问它。内外网域名不同时，可用试访码和手机能访问的服务地址登录。
+2. 装好 [Android 应用](client/README.md)，打开邀请，点“打开拾光”。也可以把邀请链接粘贴进拾光。点“开始聊天”，以后每次都接着同一本聊。需要改书名时，点“更多 → 我的回忆录 → 书稿选项 → 修改书名”。
 3. 从买菜、散步聊起就好。麦克风可先听写、改好字再发，电话可持续对话。通话中由本人先开口。照片可以只聊，长按后选“把照片放进书里”才会随书导出。
 4. 长按发过的消息能改错字或校对转写。说“这段先别写”或长按选“这段不写进书”，原话仍留在聊天里。明显不合常理的说法先搁置，再提到时才核对。
 5. 点右上角“更多”里的“我的回忆录”。可以看“记下的往事”，也可以直接点“整理成书”。有疑点的往事先不入稿。调整好建议稿，点“采用并保存”，再点“保存到手机”选择 EPUB 或 PDF。
@@ -128,6 +149,6 @@ Android 0.2.1 起，在新版服务端登录后，前台聊天页会跟随设置
 
 - 后端使用 Go 1.26。通过 `PGHOST`、`PGPORT`、`PGUSER`、`PGPASSWORD`、`PGDATABASE` 指定可连接的 PostgreSQL，导出 PDF 还需要 Typst 0.15.1 和 Noto Serif CJK SC。设置环境变量后在仓库根执行 `go run ./server`。直接运行 Go 时需要自行把变量传入进程，`.env` 由 Compose 加载。
 - `go vet ./server`、`go test -race ./server` 检查后端。设置 `TEST_DATABASE_URL` 指向能创建 schema 的测试库后会覆盖管理员、访谈、跨账户隔离、语音和实际导出。测试使用独立 schema，模型由本机模拟。能找到 `typst` 时才运行 PDF 校验。
-- [GitHub Actions](.github/workflows/publish.yml) 在拉取请求上做验证。推送至 `master`、`main`、`v*` 标签或手动触发时，验证通过后使用 `GITHUB_TOKEN` 发布 Linux amd64 和 arm64 镜像。默认分支更新 `latest`，另有 `sha-短提交号` 和对应的版本标签。首次发布需仓库允许 Actions 写入 Packages，详见[官方发布说明](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images)。
-- 工作流先在本次构建的镜像上[试访成书](.github/check-book.py)，发布后再按提交号拉取镜像复验。临时数据库只写入虚构资料。检查会通过管理后台生成试访码，核对改口、略过后的书稿，并从 EPUB 和 PDF 中读取中文正文。测试不调用收费模型。
+- [GitHub Actions](.github/workflows/publish.yml) 只构建和发布镜像。推送至 `master`、`main`、`v*` 标签或手动触发时，使用 `GITHUB_TOKEN` 发布 Linux amd64 和 arm64 镜像。默认分支更新 `latest`，另有 `sha-短提交号` 和对应的版本标签。首次发布需仓库允许 Actions 写入 Packages，详见[官方发布说明](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images)。
+- [试访成书脚本](scripts/check-book.py) 可在本机的临时试访实例手动运行。它会创建虚构讲述者和书稿，并从 EPUB 和 PDF 中读取正文。请勿对正式数据库运行。
 - 模板默认指向本项目。派生仓库要将 `compose.yaml` 的镜像仓库路径改成对应的 GHCR 包，发布任务自动使用运行工作流的仓库名。

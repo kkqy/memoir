@@ -60,12 +60,7 @@ void main() {
         final book = {'id': 1, 'title': '我的回忆录', 'draft': '', 'notes': ''};
         final response = req.url.path.endsWith('/1')
             ? {'book': book, 'entries': []}
-            : {
-                'books': [book],
-                'ai': true,
-                'speech': false,
-                'call': false,
-              };
+            : {'book': book, 'ai': true, 'speech': false, 'call': false};
         return http.Response.bytes(utf8.encode(jsonEncode(response)), 200);
       }),
     );
@@ -76,7 +71,9 @@ void main() {
     await tester.tap(find.byTooltip('更多'));
     await tester.pumpAndSettle();
     await openInvitation(tester, newLink);
-    expect(find.text('切换回忆录'), findsOneWidget);
+    expect(find.byType(ListTile), findsNWidgets(2));
+    expect(find.text('我的回忆录'), findsOneWidget);
+    expect(find.text('退出登录'), findsOneWidget);
     expect(find.text('开始聊天'), findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();

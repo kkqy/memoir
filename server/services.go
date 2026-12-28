@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -35,6 +36,7 @@ func servicesFromForm(form url.Values) services {
 			baseURL:  strings.TrimRight(value("llm_base_url"), "/"),
 			name:     value("llm_model"),
 			key:      value("llm_api_key"),
+			effort:   value("llm_reasoning_effort"),
 		},
 		voice: speech{
 			key:      value("dashscope_api_key"),
@@ -63,7 +65,7 @@ func serviceOrigin(address, scheme string) string {
 	return u.Scheme + "://" + strings.ToLower(u.Host)
 }
 
-func (m textModel) check() error {
+func (m textModel) checkEndpoint() error {
 	switch m.protocol {
 	case "openai_chat", "openai_responses", "anthropic_messages":
 	default:
@@ -72,8 +74,32 @@ func (m textModel) check() error {
 	if serviceOrigin(m.rootURL(), "http") == "" {
 		return errors.New("请填写以 https:// 或 http:// 开头的文字服务根地址，不要附加账号或查询参数。")
 	}
+	return nil
+}
+
+// 获取模型和保存设置共用同一条规则。换服务时不能把留空的密钥带到新地址。
+func (m *textModel) useKey(saved textModel, clearKey bool) error {
+	if clearKey {
+		m.key = ""
+	} else if m.key == "" && saved.key != "" {
+		if serviceOrigin(m.rootURL(), "http") != serviceOrigin(saved.rootURL(), "http") {
+			return errors.New("文字服务地址已更换，请填写新服务的密钥。")
+		}
+		m.key = saved.key
+	}
+	return nil
+}
+
+func (m textModel) check() error {
+	if err := m.checkEndpoint(); err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(effortLevels, func(e effortLevel) bool { return e.Value == m.effort }) ||
+		m.protocol == "anthropic_messages" && m.effort == "minimal" {
+		return errors.New("请选择当前协议支持的思考等级。")
+	}
 	if m.key != "" && m.name == "" {
-		return errors.New("请填写文字模型名称。")
+		return errors.New("请先获取并选择文字模型，或填写模型名称。")
 	}
 	return nil
 }
@@ -91,10 +117,12 @@ func (v speech) check() error {
 func (s *server) loadServices(ctx context.Context) error {
 	var c services
 	err := s.db.QueryRow(ctx, `SELECT llm_protocol, llm_base_url, llm_model, llm_api_key,
-		dashscope_api_key, speech_ws_url, asr_model, asr_silence_ms, tts_model, tts_voice
+		dashscope_api_key, speech_ws_url, asr_model, asr_silence_ms, tts_model, tts_voice,
+		llm_reasoning_effort, llm_prompts
 		FROM interview_services WHERE singleton`).Scan(
 		&c.model.protocol, &c.model.baseURL, &c.model.name, &c.model.key,
-		&c.voice.key, &c.voice.endpoint, &c.voice.asr, &c.voice.silence, &c.voice.tts, &c.voice.voice)
+		&c.voice.key, &c.voice.endpoint, &c.voice.asr, &c.voice.silence, &c.voice.tts, &c.voice.voice,
+		&c.model.effort, &c.model.prompts)
 	defaults := servicesFromForm(nil)
 	if errors.Is(err, pgx.ErrNoRows) {
 		c = defaults
@@ -123,14 +151,10 @@ func (s *server) saveServices(w http.ResponseWriter, r *http.Request) {
 	c := servicesFromForm(r.PostForm)
 	s.serviceMu.Lock()
 	defer s.serviceMu.Unlock()
-	if r.PostForm.Get("clear_llm_key") != "" {
-		c.model.key = ""
-	} else if c.model.key == "" && s.model.key != "" {
-		if serviceOrigin(c.model.rootURL(), "http") != serviceOrigin(s.model.rootURL(), "http") {
-			problem(w, 400, "文字服务地址已更换，请填写新服务的密钥。")
-			return
-		}
-		c.model.key = s.model.key
+	c.model.prompts = s.model.prompts
+	if err := c.model.useKey(s.model, r.PostForm.Get("clear_llm_key") != ""); err != nil {
+		problem(w, 400, err.Error())
+		return
 	}
 	if r.PostForm.Get("clear_speech_key") != "" {
 		c.voice.key = ""
@@ -149,16 +173,22 @@ func (s *server) saveServices(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, err.Error())
 		return
 	}
+	s.storeServices(w, r, c)
+}
+
+// 两个表单都在持有 serviceMu 时合并另一份设置。数据库保存成功后才替换当前配置。
+func (s *server) storeServices(w http.ResponseWriter, r *http.Request, c services) {
 	_, err := s.db.Exec(r.Context(), `INSERT INTO interview_services
 		(llm_protocol, llm_base_url, llm_model, llm_api_key, dashscope_api_key,
-		 speech_ws_url, asr_model, asr_silence_ms, tts_model, tts_voice)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+		 speech_ws_url, asr_model, asr_silence_ms, tts_model, tts_voice, llm_reasoning_effort, llm_prompts)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
 		ON CONFLICT (singleton) DO UPDATE SET
 		(llm_protocol, llm_base_url, llm_model, llm_api_key, dashscope_api_key,
-		 speech_ws_url, asr_model, asr_silence_ms, tts_model, tts_voice)
-		= ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+		 speech_ws_url, asr_model, asr_silence_ms, tts_model, tts_voice, llm_reasoning_effort, llm_prompts)
+		= ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
 		c.model.protocol, c.model.baseURL, c.model.name, c.model.key,
-		c.voice.key, c.voice.endpoint, c.voice.asr, c.voice.silence, c.voice.tts, c.voice.voice)
+		c.voice.key, c.voice.endpoint, c.voice.asr, c.voice.silence, c.voice.tts, c.voice.voice,
+		c.model.effort, c.model.prompts)
 	if err != nil {
 		internalError(w, err)
 		return

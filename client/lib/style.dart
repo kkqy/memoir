@@ -101,23 +101,16 @@ void tell(BuildContext context, String message) {
 
 // 书封上的落日、山影与水纹随尺寸一起缩放。
 class BookCover extends StatelessWidget {
-  const BookCover({super.key, this.index = 0, this.width = 88});
-  final int index;
+  const BookCover({super.key, required this.width});
   final double width;
 
   @override
   Widget build(BuildContext context) {
-    const covers = [
-      pine,
-      Color(0xff8c4f3c),
-      Color(0xff405a71),
-      Color(0xff726041),
-    ];
     return Container(
       width: width,
       height: width * 1.34,
       decoration: BoxDecoration(
-        color: covers[index % covers.length],
+        color: pine,
         borderRadius: BorderRadius.circular(4),
         boxShadow: const [
           BoxShadow(

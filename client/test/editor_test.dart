@@ -51,7 +51,7 @@ void main() {
     expect(saved, updated);
   });
 
-  testWidgets('窄屏大字下书名输入框和开始按钮可用', (tester) async {
+  testWidgets('窄屏大字下能查看并修改书名', (tester) async {
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = 1.8;
@@ -67,7 +67,8 @@ void main() {
         home: Builder(
           builder: (ctx) => Scaffold(
             body: TextButton(
-              onPressed: () async => title = await editTitle(ctx),
+              onPressed: () async =>
+                  title = await editTitle(ctx, current: '我的往事'),
               child: const Text('书名'),
             ),
           ),
@@ -77,8 +78,9 @@ void main() {
     await tester.tap(find.text('书名'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    expect(find.text('我的往事'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField), '一九八四');
-    await tester.tap(find.text('开始记录'));
+    await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     expect(title, '一九八四');
   });

@@ -45,18 +45,22 @@ func TestServiceSettings(t *testing.T) {
 	if w := adminForm(t, h, path, first, cookie); w.Code != 204 || !strings.Contains(overview(), "原有模型") || s.voice.silence != 1800 {
 		t.Fatal("首次在后台保存的配置没有生效")
 	}
-	form := url.Values{"llm_protocol": {"openai_responses"}, "llm_model": {"新模型"}, "asr_silence_ms": {"1900"}, "tts_voice": {"新音色"}}
+	form := url.Values{"llm_protocol": {"openai_responses"}, "llm_model": {"新模型"}, "llm_reasoning_effort": {"medium"}, "asr_silence_ms": {"1900"}, "tts_voice": {"新音色"}}
 	if w := adminForm(t, h, path, form, cookie); w.Code != 204 {
 		t.Fatal(w.Body)
 	}
 	saved := s.currentServices()
-	if saved.model.key != "sample-model-key" || saved.voice.key != "sample-speech-key" ||
+	if saved.model.key != "sample-model-key" || saved.model.effort != "medium" || saved.voice.key != "sample-speech-key" ||
 		saved.voice.silence != 1900 || saved.voice.voice != "新音色" || !strings.Contains(overview(), "新模型") {
 		t.Fatal("保存新设置时丢失了留空的密钥或没有即时刷新")
 	}
+	unsupported := url.Values{"llm_protocol": {"anthropic_messages"}, "llm_model": {"demo"}, "llm_api_key": {"new-secret"}, "llm_reasoning_effort": {"minimal"}}
+	if w := adminForm(t, h, path, unsupported, cookie); w.Code != 400 || saved != s.currentServices() {
+		t.Fatal("接受了 Messages 不支持的思考等级")
+	}
 	for field, value := range map[string]string{
 		"llm_protocol": "unknown", "llm_base_url": "https://another.example", "llm_model": "",
-		"speech_ws_url": "wss://another.example", "asr_silence_ms": "5秒",
+		"speech_ws_url": "wss://another.example", "asr_silence_ms": "5秒", "llm_reasoning_effort": "maybe",
 	} {
 		bad := url.Values{}
 		bad.Set("llm_model", "无效配置")
@@ -99,6 +103,62 @@ func TestServiceSettings(t *testing.T) {
 	}
 	if err := restart.loadServices(t.Context()); err != nil || restart.model.key != "" || restart.voice.key != "" {
 		t.Fatal("已清除的密钥在重启后重新启用")
+	}
+}
+
+func TestModelSelection(t *testing.T) {
+	s := &server{config: config{username: "editor", password: "test-only"}}
+	h := s.routes()
+	cookie := adminForm(t, h, "/admin/login", url.Values{"username": {s.username}, "password": {s.password}}, nil).Result().Cookies()[0]
+	const path = "/admin/models"
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" || r.URL.Path != "/v1/models" {
+			t.Errorf("获取模型的请求地址不正确 %s", r.URL)
+		}
+		switch {
+		case r.Header.Get("Authorization") == "Bearer saved":
+			fmt.Fprint(w, `{"data":[{"id":"z"},{"id":"a"},{"id":"a"},{"id":" "}]}`)
+		case r.Header.Get("x-api-key") == "fresh" && r.Header.Get("anthropic-version") == "2023-06-01":
+			if r.URL.Query().Get("after_id") == "a+b" {
+				fmt.Fprint(w, `{"data":[{"id":"c"}],"has_more":false}`)
+			} else {
+				fmt.Fprint(w, `{"data":[{"id":"a+b"}],"has_more":true,"last_id":"a+b"}`)
+			}
+		default:
+			http.Error(w, "密钥错误，不能转发此消息", 403)
+		}
+	}))
+	defer upstream.Close()
+	s.model = textModel{protocol: "openai_chat", baseURL: upstream.URL + "/v1", name: "current", key: "saved"}
+	before := s.currentServices()
+	form := url.Values{"llm_protocol": {"openai_responses"}, "llm_base_url": {upstream.URL + "/v1/"}}
+	if w := adminForm(t, h, path, form, nil); w.Code != 303 {
+		t.Fatal("未登录能获取模型")
+	}
+	check := func(want string) {
+		t.Helper()
+		w := adminForm(t, h, path, form, cookie)
+		if w.Code != 200 || strings.TrimSpace(w.Body.String()) != want || w.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("模型列表错误 %d %s", w.Code, w.Body)
+		}
+	}
+	check(`{"models":["a","z"]}`)
+	form.Set("llm_protocol", "anthropic_messages")
+	form.Set("llm_api_key", "fresh")
+	check(`{"models":["a+b","c"]}`)
+	form.Set("llm_api_key", "wrong")
+	if w := adminForm(t, h, path, form, cookie); w.Code != 502 || strings.Contains(w.Body.String(), "不能转发") {
+		t.Fatal("获取失败时返回了服务商的原始错误")
+	}
+	form.Del("llm_api_key")
+	form.Set("clear_llm_key", "on")
+	if w := adminForm(t, h, path, form, cookie); w.Code != 400 {
+		t.Fatal("要求清空密钥时仍使用了原密钥")
+	}
+	form.Del("clear_llm_key")
+	form.Set("llm_base_url", "https://another.example/v1")
+	if w := adminForm(t, h, path, form, cookie); w.Code != 400 || s.currentServices() != before {
+		t.Fatal("跨域使用了原密钥，或获取模型时修改了配置")
 	}
 }
 

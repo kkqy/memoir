@@ -106,50 +106,24 @@ func (s *server) book(next func(http.ResponseWriter, *http.Request, book)) http.
 	})
 }
 
-func (s *server) listBooks(w http.ResponseWriter, r *http.Request, owner int64) {
+func (s *server) myMemoir(w http.ResponseWriter, r *http.Request, owner int64) {
 	type summary struct {
 		ID      int64  `json:"id"`
 		Title   string `json:"title"`
 		Entries int    `json:"entries"`
 	}
-	rows, err := s.db.Query(r.Context(), `SELECT b.id,b.title,count(e.id) FILTER (WHERE e.kind<>'question')
-		FROM books b LEFT JOIN entries e ON e.book_id=b.id
-		WHERE b.narrator_id=$1 GROUP BY b.id ORDER BY GREATEST(b.created_at, MAX(e.created_at)) DESC,b.id DESC`, owner)
-	if err != nil {
-		internalError(w, err)
-		return
-	}
-	books, err := pgx.CollectRows(rows, pgx.RowToStructByPos[summary])
+	var b summary
+	err := s.db.QueryRow(r.Context(), `SELECT id,title,
+		(SELECT count(*) FROM entries WHERE book_id=b.id AND kind<>'question')
+		FROM books b WHERE narrator_id=$1`, owner).Scan(&b.ID, &b.Title, &b.Entries)
 	if err != nil {
 		internalError(w, err)
 		return
 	}
 	result := s.currentServices().capabilities()
-	result["books"] = books
+	result["book"] = b
 	result["watch_services"] = true
 	send(w, 200, result)
-}
-
-func (s *server) newBook(w http.ResponseWriter, r *http.Request, owner int64) {
-	var in struct{ Title string }
-	if !receive(w, r, &in) {
-		return
-	}
-	in.Title = strings.TrimSpace(in.Title)
-	if in.Title == "" {
-		in.Title = "我的回忆录"
-	}
-	if utf8.RuneCountInString(in.Title) > 100 {
-		problem(w, 400, "书名需要 1 至 100 个字。")
-		return
-	}
-	b := book{Title: in.Title}
-	err := s.db.QueryRow(r.Context(), "INSERT INTO books (narrator_id,title) VALUES ($1,$2) RETURNING id", owner, in.Title).Scan(&b.ID)
-	if err != nil {
-		internalError(w, err)
-		return
-	}
-	send(w, 201, b)
 }
 
 func (s *server) showBook(w http.ResponseWriter, r *http.Request, b book) {

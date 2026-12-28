@@ -40,6 +40,29 @@ func TestModelFormats(t *testing.T) {
 					io.WriteString(w, tc.partial)
 					return
 				}
+				switch {
+				case strings.Contains(body, "提高思考等级"):
+					want := map[string]string{
+						"openai_chat":        `"reasoning_effort":"high"`,
+						"openai_responses":   `"reasoning":{"effort":"high"}`,
+						"anthropic_messages": `"output_config":{"effort":"high"}`,
+					}
+					if !strings.Contains(body, want[tc.protocol]) ||
+						(tc.protocol == "anthropic_messages" && !strings.Contains(body, `"thinking":{"type":"adaptive"}`)) {
+						t.Errorf("请求没有应用所选思考等级 %s", body)
+					}
+				case strings.Contains(body, "关闭思考"):
+					want := map[string]string{
+						"openai_chat":        `"reasoning_effort":"none"`,
+						"openai_responses":   `"reasoning":{"effort":"none"}`,
+						"anthropic_messages": `"thinking":{"type":"disabled"}`,
+					}
+					if !strings.Contains(body, want[tc.protocol]) || strings.Contains(body, "output_config") {
+						t.Errorf("关闭思考时格式错误 %s", body)
+					}
+				case strings.Contains(body, "reasoning") || strings.Contains(body, "thinking") || strings.Contains(body, "output_config"):
+					t.Error("默认设置向模型发送了额外的思考参数")
+				}
 				if !strings.Contains(body, `"type":"`+tc.photo+`"`) || !strings.Contains(body, "image/png") || !strings.Contains(body, "iVBORw0KGgo=") {
 					t.Errorf("图片格式不符合协议 %s", body)
 				}
@@ -56,6 +79,12 @@ func TestModelFormats(t *testing.T) {
 			}
 			if _, err = m.generate(t.Context(), "采访提纲", "未完", nil); err == nil {
 				t.Error("接受了被截断的回复")
+			}
+			for effort, prompt := range map[string]string{"high": "提高思考等级", "none": "关闭思考"} {
+				m.effort = effort
+				if answer, err := m.generate(t.Context(), "采访提纲", prompt, []byte("\x89PNG\r\n\x1a\n")); err != nil || answer != "那时住在哪儿？" {
+					t.Fatalf("含思考过程的回复解析错误 %q %v", answer, err)
+				}
 			}
 		})
 	}

@@ -33,8 +33,10 @@ def api(path, data=None, method=None):
         return response.read()
 
 
-book = json.loads(api("/books", {"title": "我的第一份工作"}))
+book = json.loads(api("/books"))["book"]
 path = f"/books/{book['id']}"
+book["title"] = "我的第一份工作"
+api(path, {"title": book["title"]}, method="PATCH")
 expected = "我1973年在大连工作。"
 api(path + "/entries", {"body": "我1972年在沈阳工作。"})
 api(path + "/entries", {"body": "我说错了，" + expected, "voice": True})

@@ -19,12 +19,11 @@ class BookPage extends StatefulWidget {
     required this.speech,
     required this.call,
     this.onExit,
-    this.onSwitch,
   });
   final MemoirApi api;
   final int id;
   final bool ai, speech, call;
-  final VoidCallback? onExit, onSwitch;
+  final VoidCallback? onExit;
   @override
   State<BookPage> createState() => _BookPageState();
 }
@@ -274,7 +273,6 @@ class _BookPageState extends State<BookPage> {
   Future<void> _more() async {
     final action = await pickAction(context, [
       if (book != null) (Icons.menu_book_rounded, '我的回忆录'),
-      if (widget.onSwitch != null) (Icons.library_books_outlined, '切换回忆录'),
       if (widget.onExit != null) (Icons.logout_rounded, '退出登录'),
     ]);
     if (!mounted) return;
@@ -293,8 +291,6 @@ class _BookPageState extends State<BookPage> {
           ),
         );
         if (mounted) await _load();
-      case '切换回忆录':
-        widget.onSwitch!();
       case '退出登录':
         widget.onExit!();
     }
