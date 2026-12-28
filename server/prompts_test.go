@@ -168,7 +168,7 @@ func TestPromptScenes(t *testing.T) {
 	cookie := adminForm(t, h, "/admin/login", url.Values{"username": {s.username}, "password": {s.password}}, nil).Result().Cookies()[0]
 	form := url.Values{
 		"interview": {"自定语气"}, "memory": {"自定记忆"}, "follow_up": {"自定追问"}, "chat": {"自定闲聊"}, "resume": {"自定续聊"},
-		"photo": {"自定照片"}, "notes": {"自定笔记"}, "draft": {"自定写稿"}, "revision": {"自定修订"},
+		"photo": {"自定照片"}, "notes": {"自定笔记"}, "draft": {"自定写稿"}, "revision": {"自定修订"}, "design": {"自定书籍设计"},
 	}
 	for _, f := range s.model.prompts.fields() {
 		form.Set("mode_"+f.Name, "custom")
@@ -219,6 +219,9 @@ func TestPromptScenes(t *testing.T) {
 	request(t, h, code, "PATCH", path, map[string]string{"draft": "我在码头住过。"}, 200)
 	for part, instruction := range map[string]string{"notes": "自定笔记", "memoir": "自定写稿", "revision": "自定写稿\n自定修订"} {
 		request(t, h, code, "POST", path+"/suggest/"+part, nil, 200)
+		if part != "notes" {
+			instruction += "\n\n自定书籍设计\n\n" + shortDesignFormat
+		}
 		check(instruction, "小时候在码头住。")
 	}
 }

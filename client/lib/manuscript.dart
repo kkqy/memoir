@@ -42,12 +42,14 @@ class Manuscript extends StatefulWidget {
     required this.entries,
     required this.memories,
     required this.aiEnabled,
+    required this.canLayout,
   });
 
   final MemoirApi api;
   final Json book;
   final List<Json> entries, memories;
   final bool Function() aiEnabled;
+  final bool canLayout;
 
   @override
   State<Manuscript> createState() => _ManuscriptState();
@@ -88,7 +90,7 @@ class _ManuscriptState extends State<Manuscript> {
 
   Future<(String, String)?> _chooseDraft(bool picked) {
     final source = picked ? '已选素材' : '记下的往事';
-    var revise = true;
+    var mode = 'revision';
     var instruction = '';
     return showModalBottomSheet<(String, String)>(
       context: context,
@@ -117,26 +119,37 @@ class _ManuscriptState extends State<Manuscript> {
                         style: Theme.of(ctx).textTheme.titleLarge,
                       ),
                       const SizedBox(height: 12),
-                      SegmentedButton<bool>(
+                      SegmentedButton<String>(
                         showSelectedIcon: false,
                         style: SegmentedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                         ),
-                        segments: const [
-                          ButtonSegment(value: true, label: Text('修订现稿')),
-                          ButtonSegment(value: false, label: Text('重新拟写')),
+                        segments: [
+                          const ButtonSegment(
+                            value: 'revision',
+                            label: Text('修订现稿'),
+                          ),
+                          const ButtonSegment(
+                            value: 'draft',
+                            label: Text('重新拟写'),
+                          ),
+                          if (!picked && widget.canLayout)
+                            const ButtonSegment(
+                              value: 'layout',
+                              label: Text('只排版'),
+                            ),
                         ],
-                        selected: {revise},
+                        selected: {mode},
                         onSelectionChanged: (choice) =>
-                            update(() => revise = choice.first),
+                            update(() => mode = choice.first),
                       ),
                       const SizedBox(height: 12),
-                      Text(
-                        revise
-                            ? '会把当前正文和$source交给 AI，尽量保留您改过的说法。'
-                            : 'AI 只看$source，重新写一篇。采用之前，现稿不会变。',
-                      ),
-                      if (revise) ...[
+                      Text(switch (mode) {
+                        'revision' => '会把当前正文和$source交给 AI，尽量保留您改过的说法。',
+                        'layout' => '保留全部原文。阿禾会读现稿和已选照片的图注，推荐封面、安排照片。',
+                        _ => 'AI 只看$source，重新写一篇。采用之前，现稿不会变。',
+                      }),
+                      if (mode == 'revision') ...[
                         const SizedBox(height: 18),
                         TextFormField(
                           initialValue: instruction,
@@ -163,13 +176,11 @@ class _ManuscriptState extends State<Manuscript> {
                     ),
                     Flexible(
                       child: FilledButton(
-                        onPressed: () => Navigator.pop(
-                          ctx,
-                          revise
-                              ? ('revision', instruction.trim())
-                              : ('draft', ''),
-                        ),
-                        child: const Text('生成建议稿'),
+                        onPressed: () => Navigator.pop(ctx, (
+                          mode,
+                          mode == 'revision' ? instruction.trim() : '',
+                        )),
+                        child: Text(mode == 'layout' ? '看看排版建议' : '生成建议稿'),
                       ),
                     ),
                   ],
@@ -273,6 +284,117 @@ class _ManuscriptState extends State<Manuscript> {
     );
   }
 
+  Future<void> _layout() async {
+    final result = await widget.api.request(
+      '$path/suggest/memoir-revision',
+      method: 'POST',
+      data: {'instruction': '只排版'},
+    );
+    if (!mounted) return;
+    const covers = {'水岸': 'water', '远山': 'mountains', '织锦': 'weave'};
+    var selected = result['cover'] as String;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) {
+          final theme = Theme.of(ctx);
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('选一张封面', style: theme.textTheme.titleLarge),
+                  const SizedBox(height: 8),
+                  Text(
+                    '阿禾推荐「${result['cover']}」。原文会全部保留。${result['placement'] ?? ''}',
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      for (final cover in covers.entries)
+                        Expanded(
+                          child: Semantics(
+                            selected: selected == cover.key,
+                            button: true,
+                            child: InkWell(
+                              onTap: () => update(() => selected = cover.key),
+                              child: Container(
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 3,
+                                ),
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: selected == cover.key
+                                        ? theme.colorScheme.primary
+                                        : theme.colorScheme.outlineVariant,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: Column(
+                                  children: [
+                                    AspectRatio(
+                                      aspectRatio: 1.5,
+                                      child: Image.asset(
+                                        'assets/covers/${cover.value}.png',
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(cover.key),
+                                    Icon(
+                                      selected == cover.key
+                                          ? Icons.check_circle
+                                          : Icons.radio_button_unchecked,
+                                      size: 20,
+                                      color: selected == cover.key
+                                          ? theme.colorScheme.primary
+                                          : theme.colorScheme.outline,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('取消'),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.pop(ctx, selected),
+                        child: const Text('采用并保存'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (choice == null || !mounted) return;
+    final updated = await widget.api.request(
+      path,
+      method: 'PATCH',
+      data: {'draft': result['text'], 'cover': choice},
+    );
+    if (!mounted) return;
+    setState(() => book = updated);
+    tell(context, '已换上「$choice」封面，可以保存到手机了。');
+  }
+
   Future<void> _suggest({bool picked = false, bool notes = false}) async {
     var mode = notes
         ? 'notes'
@@ -284,6 +406,10 @@ class _ManuscriptState extends State<Manuscript> {
       final choice = await _chooseDraft(picked);
       if (choice == null || !mounted) return;
       (mode, instruction) = choice;
+      if (mode == 'layout') {
+        await _run(_layout);
+        return;
+      }
       if (!picked) mode = mode == 'revision' ? 'memoir-revision' : 'memoir';
     }
     await _run(() async {

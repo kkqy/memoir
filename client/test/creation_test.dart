@@ -179,6 +179,77 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('只排版时先看封面，取消不保存，换封面不改原文', (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const draft = '家门口有条河。\n\n我爸把蓝布包垫在我头底下。';
+    final book = {'id': 5, 'title': '河风吹过蓝布包', 'draft': draft, 'notes': ''};
+    var saves = 0;
+    final api = MemoirApi(
+      'https://memoir.example.com',
+      'code',
+      client: MockClient((req) async {
+        Json response;
+        switch ((req.method, req.url.path)) {
+          case ('GET', '/api/books/5'):
+            response = {'book': book, 'can_layout': true, 'entries': []};
+          case ('POST', '/api/books/5/suggest/memoir-revision'):
+            expect(jsonDecode(utf8.decode(req.bodyBytes)), {
+              'instruction': '只排版',
+            });
+            response = {
+              'text': draft,
+              'cover': '远山',
+              'placement': '有 1 张照片会放在对应的故事旁。',
+            };
+          case ('PATCH', '/api/books/5'):
+            saves++;
+            expect(jsonDecode(utf8.decode(req.bodyBytes)), {
+              'draft': draft,
+              'cover': '水岸',
+            });
+            response = book;
+          default:
+            throw StateError('意外的请求 ${req.url}');
+        }
+        return http.Response.bytes(utf8.encode(jsonEncode(response)), 200);
+      }),
+    );
+    addTearDown(api.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BookPage(api: api, id: 5, ai: true, speech: false, call: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> tap(String label) async {
+      final target = find.text(label);
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.byTooltip('更多'));
+    await tester.pumpAndSettle();
+    await tap('我的回忆录');
+    for (final confirm in [false, true]) {
+      await tap('更新书稿');
+      await tap('只排版');
+      expect(find.byType(TextFormField), findsNothing);
+      await tap('看看排版建议');
+      expect(find.textContaining('阿禾推荐「远山」'), findsOneWidget);
+      await tap('水岸');
+      expect(saves, 0);
+      await tap(confirm ? '采用并保存' : '取消');
+    }
+    expect(saves, 1);
+    expect(find.text(draft), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('没有 AI 也能用原话成稿，排除待确认内容、私话、图注和提问', (tester) async {
     final book = <String, dynamic>{
       'id': 9,

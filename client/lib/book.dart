@@ -37,6 +37,7 @@ class _BookPageState extends State<BookPage> {
   Json? pending;
   List<Json> memories = [];
   bool busy = false;
+  bool canLayout = false;
   Json? book;
   List<Json> entries = [];
   String? error;
@@ -63,6 +64,7 @@ class _BookPageState extends State<BookPage> {
         entries = (data['entries'] as List).cast<Json>();
         if (book == null) greeted = entries.isEmpty;
         book = data['book'] as Json;
+        canLayout = data['can_layout'] == true;
         memories = readMemories(data);
         pending = null;
         error = null;
@@ -222,7 +224,7 @@ class _BookPageState extends State<BookPage> {
         builder: (_) => Editor(
           title: isPhoto ? '选入照片' : '摘录原话',
           hint: isPhoto
-              ? '这张照片会附在书后。下方是随照片一同印出的图注，可以修改或留空。'
+              ? '这张照片会放进书里。可以写下照片里的人或事，也可以留空。'
               : '只保留愿意写进书里的部分。可以修正听错的字，原话会留在聊天里。',
           original: item['excerpt'],
           allowEmpty: isPhoto,
@@ -287,6 +289,7 @@ class _BookPageState extends State<BookPage> {
               entries: entries,
               memories: memories,
               aiEnabled: () => widget.ai,
+              canLayout: canLayout,
             ),
           ),
         );

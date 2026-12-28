@@ -1,0 +1,3 @@
+# 样书按二进制保存，避免文本换行转换损坏 PDF 页码索引。
+*.pdf binary
+*.epub binary

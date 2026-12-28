@@ -14,10 +14,11 @@ import (
 )
 
 type book struct {
-	ID    int64  `json:"id"`
-	Title string `json:"title"`
-	Notes string `json:"notes"`
-	Draft string `json:"draft"`
+	ID     int64  `json:"id"`
+	Title  string `json:"title"`
+	Notes  string `json:"notes"`
+	Draft  string `json:"draft"`
+	design bookDesign
 }
 
 type entry struct {
@@ -93,7 +94,7 @@ func (s *server) book(next func(http.ResponseWriter, *http.Request, book)) http.
 			return
 		}
 		var b book
-		err = s.db.QueryRow(r.Context(), "SELECT id,title,notes,draft FROM books WHERE id=$1 AND narrator_id=$2", id, owner).Scan(&b.ID, &b.Title, &b.Notes, &b.Draft)
+		err = s.db.QueryRow(r.Context(), "SELECT id,title,notes,draft,design FROM books WHERE id=$1 AND narrator_id=$2", id, owner).Scan(&b.ID, &b.Title, &b.Notes, &b.Draft, &b.design)
 		if errors.Is(err, pgx.ErrNoRows) {
 			problem(w, 404, "找不到这本书。")
 			return
@@ -142,11 +143,14 @@ func (s *server) showBook(w http.ResponseWriter, r *http.Request, b book) {
 		internalError(w, err)
 		return
 	}
-	send(w, 200, map[string]any{"book": b, "entries": entries, "memories": memories, "document": paragraphs(memoryDocument(memories, 0))})
+	send(w, 200, map[string]any{"book": b, "entries": entries, "memories": memories, "document": paragraphs(memoryDocument(memories, 0)), "can_layout": true})
 }
 
 func (s *server) editBook(w http.ResponseWriter, r *http.Request, b book) {
-	var update struct{ Title, Notes, Draft *string }
+	var update struct {
+		Title, Notes, Draft *string
+		Cover               string
+	}
 	if !receive(w, r, &update) {
 		return
 	}
@@ -157,8 +161,18 @@ func (s *server) editBook(w http.ResponseWriter, r *http.Request, b book) {
 			return
 		}
 	}
-	err := s.db.QueryRow(r.Context(), `UPDATE books SET notes=COALESCE($1,notes),draft=COALESCE($2,draft),title=COALESCE($3,title)
-		WHERE id=$4 RETURNING notes,draft,title`, update.Notes, update.Draft, update.Title, b.ID).Scan(&b.Notes, &b.Draft, &b.Title)
+	var keys []string
+	if update.Draft != nil {
+		keys = designKeys(*update.Draft, b.Draft)
+	}
+	if _, ok := styles[update.Cover]; update.Cover != "" && !ok {
+		problem(w, 400, "请从现有的封面里选一种。")
+		return
+	}
+	err := s.db.QueryRow(r.Context(), `UPDATE books SET notes=COALESCE($1,notes),draft=COALESCE($2,draft),title=COALESCE($3,title),
+		design=(CASE WHEN $2='' THEN '{}' WHEN (proposed_design->'keys') ?| $5 THEN proposed_design->'layout' ELSE design END) || $6::jsonb,
+		proposed_design=CASE WHEN $2 IS NULL THEN proposed_design ELSE '{}' END
+		WHERE id=$4 RETURNING notes,draft,title`, update.Notes, update.Draft, update.Title, b.ID, keys, bookDesign{Style: update.Cover}).Scan(&b.Notes, &b.Draft, &b.Title)
 	if err != nil {
 		internalError(w, err)
 		return

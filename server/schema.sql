@@ -36,6 +36,9 @@ CREATE TABLE IF NOT EXISTS books (
 
 -- 本人改过或移出往事后，先前复述过旧说法的回复不再参与接话。
 ALTER TABLE books ADD COLUMN IF NOT EXISTS last_review timestamptz NOT NULL DEFAULT '-infinity';
+-- 待采用的设计和现稿分开。只存风格、选中照片的关联和文本指纹，不另存建议稿。
+ALTER TABLE books ADD COLUMN IF NOT EXISTS design jsonb NOT NULL DEFAULT '{}';
+ALTER TABLE books ADD COLUMN IF NOT EXISTS proposed_design jsonb NOT NULL DEFAULT '{}';
 
 -- 邀请讲述者时创建回忆录，同一讲述者只能拥有一本。
 CREATE UNIQUE INDEX IF NOT EXISTS one_memoir_per_narrator ON books(narrator_id);
