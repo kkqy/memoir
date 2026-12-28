@@ -1033,7 +1033,7 @@ start.onclick=async()=>{
     if(response.redirected){feedback.textContent='登录已过期，请刷新页面重新登录。';return}
     const result=await response.json();
     if(result.transcript) step('断句与转写',result.recognition_ms,result.transcript);
-    if(result.reply) step('采访者的回应',result.reply_ms,result.reply);
+    if(result.reply) step('阿禾的回应',result.reply_ms,result.reply);
     if(result.memory) step('这次整理的记忆',null,result.memory);
     if(result.audio){
       step('合成首段语音',result.first_audio_ms);

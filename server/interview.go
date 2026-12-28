@@ -13,12 +13,12 @@ import (
 // 回复与本轮的记忆更新共用一次模型调用。只有第一行的口语部分可以展示或朗读。
 const interviewFormat = `每次只输出两行。第一行只写给讲述者的口语回应。第二行写【话题名】本次新增的记忆。
 没有新增的往事、闲聊、玩笑、愿望、提问、只发照片没有说明，第二行只写【聊】。明显有常识矛盾时第二行只写【疑】，先不附和也不追问。少见的经历和省略句不算。
-例如已有【河边的童年】小时候我家住在河边。本人说“常去摸鱼”，输出
-您是怎么摸鱼的呀？
-【河边的童年】我常去河里摸鱼。
-本人说“毕业后去了武汉读大学”，输出
-您读的什么专业呀？
-【大学生活】毕业后，我去武汉上大学。
+例如已有【河边的童年】小时候我家住在河边。本人说“有一回去摸鱼，鱼没摸到，自己倒掉进水里了”，输出
+这下倒好，鱼没上岸，人先下水了。
+【河边的童年】有一回我去摸鱼，鱼没摸到，自己倒掉进水里了。
+本人说“我刚毕业就去当了老师”，输出
+头一回站上讲台，您还记得是什么情形吗？
+【教书】我刚毕业就当了老师。
 本人问“还记得我小时候住哪儿吗”，输出
 您跟我说过小时候家住在河边。
 【聊】`
@@ -38,7 +38,7 @@ func interviewCommand(text string) string {
 		strings.HasSuffix(last, "这段别问了"), strings.HasSuffix(last, "这段不要写进书里"):
 		return "好，咱们略过这段。"
 	case last == "换个话题", strings.HasSuffix(last, "咱们换个话题"), strings.HasSuffix(last, "我们换个话题"):
-		return "好，换个话题。您想聊点什么？"
+		return "好呀，咱们换个话题，聊点轻松的。"
 	case strings.HasSuffix(topic, "不想讲以前的事"), strings.HasSuffix(topic, "不想聊过去"),
 		strings.HasSuffix(topic, "先不说这个"), strings.HasSuffix(topic, "不想聊这个"):
 		return "好呀，咱们聊点别的。"
@@ -96,7 +96,7 @@ func (s *server) ask(ctx context.Context, b book, latest int64, photo []byte, mo
 		FROM entries e LEFT JOIN memories m ON m.source=e.id LEFT JOIN memories p ON p.source=m.related
 		WHERE e.book_id=$1 AND e.id<=$2
 			AND (e.kind<>'question' OR e.created_at>(SELECT last_review FROM books WHERE id=$1))
-		ORDER BY e.id DESC LIMIT 3`, b.ID, latest)
+		ORDER BY e.id DESC LIMIT 5`, b.ID, latest)
 	if err != nil {
 		return chatReply{}, err
 	}
@@ -135,6 +135,7 @@ func (s *server) ask(ctx context.Context, b book, latest int64, photo []byte, mo
 		return chatReply{}, err
 	}
 	doc := interviewDocument(memoryDocument(memories, latest), last.Text)
+	// 带上最近两轮对话，让模型听得出对方是想接着讲，还是只想闲聊一会儿。
 	var history strings.Builder
 	for i := len(recent) - 1; i > 0; i-- {
 		msg := recent[i]
@@ -161,8 +162,8 @@ func (s *server) ask(ctx context.Context, b book, latest int64, photo []byte, mo
 			speaker = "讲述者发来照片，附言"
 		}
 		words := []rune(msg.Text)
-		if len(words) > 500 {
-			words = words[len(words)-500:]
+		if len(words) > 250 {
+			words = words[len(words)-250:]
 		}
 		fmt.Fprintf(&history, "%s　%s\n", speaker, string(words))
 	}
@@ -224,11 +225,14 @@ type interviewTurn struct {
 }
 
 var (
-	memoryMarker = regexp.MustCompile(`[【\[]([^】\]\r\n]+)[】\]]`)
-	leading      = regexp.MustCompile(`肯定|一定很|想必|准是|是不是|看来|是怕|舍不得|是为了|是因为|是觉得|是专门|一定是|心里一定|一[夜宿]没睡|睡得真(?:香|安稳)`)
-	greeting     = regexp.MustCompile(`^(早上好|早安|早啊|上午好|中午好|下午好|晚上好|您好|你好)`)
-	resumeTopic  = regexp.MustCompile(`接着|继续|上回|上次|那回|那次|说过|聊过|再讲|再聊`)
-	pausedTopic  = regexp.MustCompile(`咱们先放一放|咱们聊点别的|咱们略过这段|换个话题`)
+	memoryMarker   = regexp.MustCompile(`[【\[]([^】\]\r\n]+)[】\]]`)
+	beforeQuestion = regexp.MustCompile(`^([^？?]*[。！!…])[^？?]*[？?]`)
+	leading        = regexp.MustCompile(`肯定|一定很|想必|准是|是不是|看来|是怕|舍不得|是为了|是因为|是觉得|是专门|一定是|心里一定|一[夜宿]没睡|睡得真(?:香|安稳)`)
+	greeting       = regexp.MustCompile(`^(早上好|早安|早啊|上午好|中午好|下午好|晚上好|您好|你好)`)
+	resumeTopic    = regexp.MustCompile(`接着|继续|上回|上次|那回|那次|说过|聊过|再讲|再聊`)
+	pausedTopic    = regexp.MustCompile(`咱们先放一放|咱们聊点别的|咱们略过这段|换个话题`)
+	justChat       = regexp.MustCompile(`(?:别|不要|不用)(?:再|老是?|总是?|一直|光)?追?问|(?:你|您|怎么)(?:老是?|总是?|一直|光)追?问我|(?:随便|随口|随意)聊`)
+	inviteQuestion = regexp.MustCompile(`[你您](?:来|先|倒是|再|接着|继续|可以)问|[你您]问(?:问|我?(?:吧|点|一?个))|(?:再|继续|接着)问我`)
 )
 
 func (m textModel) interview(ctx context.Context, b book, doc []memoryLine, history, line string, photo []byte) (interviewTurn, error) {
@@ -244,23 +248,48 @@ func (m textModel) interview(ctx context.Context, b book, doc []memoryLine, hist
 	cues := m.prompts.effective()
 	turns := strings.Split(strings.TrimSpace(history), "\n")
 	lastTurn := turns[len(turns)-1]
-	answered := questionLine.MatchString(lastTurn)
-	// 例如今天去买菜，答“青菜和豆腐”时仍在聊今天，不要当成以前的经历。
-	today := len(turns) > 1 && casualToday(turns[len(turns)-2]) && !pastHint.MatchString(lastTurn)
+	// 只看讲述者最近表达的意愿。阿禾自己说的“随便聊聊”不能算本人的选择。
+	asked := strings.HasPrefix(lastTurn, "阿禾　") && questionLine.MatchString(lastTurn)
+	var previous string
+	relaxed := false
+	for _, msg := range turns {
+		if !strings.HasPrefix(msg, "讲述者") {
+			continue
+		}
+		previous = msg
+		if justChat.MatchString(msg) {
+			relaxed = true
+		} else if inviteQuestion.MatchString(msg) {
+			relaxed = false
+		}
+	}
+	wantsChat := justChat.MatchString(line)
+	invited := !wantsChat && inviteQuestion.MatchString(line)
+	relaxed = wantsChat || relaxed && !invited
 	past := pastHint.MatchString(normalizeNumbers(line))
+	continuingStory := pastHint.MatchString(normalizeNumbers(previous)) && !casualToday(line) && !greeting.MatchString(line)
 	continuing := b.Notes != "" || len(doc) > 0
 	guidance := cues.Chat
 	switch {
 	case len(photo) > 0:
 		guidance = cues.Photo
+	case invited:
+		guidance = cues.FollowUp
 	case questionLine.MatchString(line):
-		guidance = cues.Chat + "\n对方这次在提问。优先用文档里的事实直接回答，没记下来就坦白说明。不要把问题或回答再次记成往事。"
+		guidance = cues.Chat + "\n对方这次在提问，直接回答，不要反问。问起本人的经历时，依据记忆回答，没记下来就坦白说明。不要把问题或回答再次记成往事。"
 	case continuing && resumeTopic.MatchString(line):
 		guidance = cues.Resume
 	case pausedTopic.MatchString(lastTurn) && !past:
 		guidance += "\n对方刚才想放下原来的话题，顺着新话题聊，不再问那件事。"
-	case past || answered && !today && !casualToday(line) && !greeting.MatchString(line):
+	case !relaxed && (past || continuingStory):
 		guidance = cues.FollowUp
+	}
+	if invited {
+		guidance += "\n对方主动请你问。顺着刚才的话头，只问一件还没讲过的小事，不要猜答案。"
+	} else if relaxed {
+		guidance += "\n对方想随便聊聊，哪怕提到从前也只接一句家常话。这次不提问，不催着讲，也不用重复承诺。"
+	} else if asked {
+		guidance += "\n阿禾刚刚问过了。这次顺着对方的回答聊一句就停，不再问，也不催对方接着讲。除非对方明确请你提问。"
 	}
 	// 固定风格和分类格式放在系统消息里，当前场景的要求紧跟这次对话。
 	fmt.Fprintf(&prompt, "\n本轮接话要求（不是讲述者的原话）\n%s", guidance)
@@ -295,30 +324,29 @@ func (m textModel) interview(ctx context.Context, b book, doc []memoryLine, hist
 	}
 	// 小模型实测会把上一轮问题原封不动地再问一遍，或代讲述者补充动机。
 	// 遇到这些情况，顺着当前话题给出简短回应，避免再调一次模型拖慢通话。
-	// 一轮里连问两句会让人不知道该回答哪句。留下最后一个完整问题。
+	// 一轮里连问两句时，优先留下前面已经说完整的回应。
 	if questions := strings.TrimRight(reply, "？?"); questions != reply {
-		if prev := strings.LastIndexAny(questions, "？?"); prev >= 0 {
-			reply = strings.TrimLeft(questions[prev:], "？? ") + "？"
+		if prev := strings.LastIndexAny(questions, "？?"); prev >= 0 || relaxed || (asked && !invited) {
+			if opening := beforeQuestion.FindStringSubmatch(reply); opening != nil {
+				reply = opening[1]
+			} else if prev >= 0 {
+				reply = strings.TrimLeft(questions[prev:], "？? ") + "？"
+			}
 		}
 	}
 	cue := leading.FindString(reply)
 	if rest, echo := strings.CutPrefix(reply, line); echo && strings.TrimSpace(rest) != "" && len([]rune(line)) > 5 {
 		reply = strings.TrimSpace(rest)
 	}
-	if (cue != "" && !strings.Contains(line, cue)) || (reply == line && len([]rune(line)) > 5) ||
+	if (relaxed && questionLine.MatchString(reply)) || (cue != "" && !strings.Contains(line, cue)) || (reply == line && len([]rune(line)) > 5) ||
 		strings.Contains(history, "阿禾　"+reply+"\n") {
 		switch {
-		case len(photo) > 0:
-			reply = "您愿意讲讲这张照片吗？"
 		case greeting.MatchString(line):
-			reply = greeting.FindString(line) + "！这会儿正好聊几句。"
-		case turn.label == "忆" || past:
-			reply = "那会儿，哪件小事您记得最清楚？"
-			if strings.Contains(history, "阿禾　"+reply) {
-				reply = "后来又发生了什么呀？"
-			}
+			reply = greeting.FindString(line) + "！"
+		case len(photo) > 0:
+			reply = "我也来看看这张照片。"
 		default:
-			reply = "嗯，咱们接着聊。"
+			reply = "嗯，我听着呢。"
 		}
 	}
 	turn.reply = reply

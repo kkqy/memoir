@@ -27,8 +27,8 @@ type rehearsalSample struct {
 var rehearsalSamples = []rehearsalSample{
 	{Scene: "resume", Title: "接着上次聊", Notes: rehearsalNotes, Line: rehearsalLine,
 		Hint: "看看阿禾能否分清这两趟行程。"},
-	{Scene: "follow_up", Title: "追问往事", Memory: "我以前在纺织厂上班。", History: "讲述者　我以前在纺织厂上班。\n阿禾　您在厂里做什么呢？\n",
-		Line: "我看三台织布机，刚上班的时候老断线。", Hint: "看看阿禾怎样追问，并把新细节补进原来的记忆。"},
+	{Scene: "follow_up", Title: "聊往事", Memory: "我以前在纺织厂上班。", History: "讲述者　我以前在纺织厂上班。\n阿禾　您在厂里做什么呢？\n",
+		Line: "我看三台织布机，刚上班的时候老断线。", Hint: "阿禾刚问过一句，看看这次能否自然接话，也把新细节记下来。"},
 	{Scene: "chat", Title: "聊家常", Line: "我做面条从来不用买来的面，都是自己和的。",
 		Hint: "听听阿禾怎么从家常小事聊起。"},
 }
@@ -159,7 +159,7 @@ func (s *server) rehearsal(w http.ResponseWriter, r *http.Request) {
 		out.Reply = turn.reply
 		out.Memory = turn.summary
 		if err != nil {
-			out.Error = "没有收到采访者的回复，请检查文字模型的地址、协议和权限。"
+			out.Error = "没有收到阿禾的回复，请检查文字模型的地址、协议和权限。"
 			if c.model.effort != "" {
 				out.Error += "如果模型不支持所选思考等级，请改为跟随模型默认设置后再试。"
 			}

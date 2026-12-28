@@ -108,16 +108,27 @@ func TestIncrementalDocument(t *testing.T) {
 		t.Fatalf("后台没有区分讲述条数和文档段数 %+v %v", stats.Total, err)
 	}
 	// 跨过短对话窗口，再用新服务实例读取同一本书。
-	for range 9 {
+	for range 7 {
 		if _, err := s.add(ctx, bid, "text", "下午好。", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, pair := range [][2]string{{"咱们就随便聊聊。", "好呀。"}, {"今天风挺大。", "风一大，出门都得裹紧点。"}} {
+		if _, err := s.add(ctx, bid, "text", pair[0], nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.keepReply(ctx, bid, chatReply{text: pair[1]}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	h = (&server{db: s.db, services: s.services}).routes()
 	_, later := tell("我的第一份差事是什么？", "您告诉我，您当时看三台织布机。\n【工厂】我每天看三台织布机。", false)
 	if !strings.Contains(later.Text, "【工厂】十六岁，我进了厂。\n【工厂】这是我每天看的三台织布机。") || strings.Contains(later.Text, "我十六岁进了厂。") ||
-		later.Image != "" || strings.Count(later.Text, "下午好。") != 2 || len(read()) != 2 {
+		later.Image != "" || strings.Contains(later.Text, "下午好。") || len(read()) != 2 {
 		t.Fatalf("断开后没读到已整理的跨话题记忆，或重复发送了原话和照片 %s", later.Text)
+	}
+	if !strings.Contains(later.Text, "咱们就随便聊聊。") || !strings.Contains(later.Text, "今天风挺大。") {
+		t.Fatal("没有带上前两轮的聊天意愿和正在聊的话题")
 	}
 	_, _ = tell("", "可以讲讲照片里的人吗？\n【姐姐】这是我的亲姐姐。", true)
 	if len(read()) != 2 {

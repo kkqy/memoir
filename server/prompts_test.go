@@ -55,6 +55,75 @@ func TestPromptSettings(t *testing.T) {
 	}
 }
 
+// 用户刚回答完时，模型有时会把自然的回应和下一道问题写在一起。
+func TestInterviewPace(t *testing.T) {
+	const response = "三台机器轮着转，光接线头就够忙的了。"
+	const addition = "我刚进厂时看三台织布机，老断线。"
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		in := string(body)
+		var reply string
+		switch {
+		case strings.Contains(in, "对方现在说：刚进厂时"):
+			if !strings.Contains(in, "阿禾刚刚问过了") {
+				t.Error("上轮已经问过，本轮没有提醒模型听完再接话")
+			}
+			reply = response + "每次断线您是怎么接的呀？\n【纺织厂】" + addition
+		case strings.Contains(in, "对方现在说：我小时候常去河边"):
+			if strings.Contains(in, "阿禾刚刚问过了") {
+				t.Error("把讲述者的提问当成了阿禾的追问")
+			}
+			reply = "您在河边最爱玩什么？\n【童年】我小时候常去河边。"
+		case strings.Contains(in, "对方现在说：我小时候家里有一床红花被"):
+			if !strings.Contains(in, "对方想随便聊聊") {
+				t.Error("提起往事时忘了对方刚说想闲聊")
+			}
+			reply = "红花被听着就喜庆。被面是什么样儿的？\n【童年】我小时候家里有一床红花被。"
+		case strings.Contains(in, "对方现在说：你倒是问我点儿什么呀"), strings.Contains(in, "对方现在说：你问我吧"):
+			if !strings.Contains(in, "对方主动请你问") {
+				t.Error("没听出对方现在愿意回答问题")
+			}
+			if strings.Contains(in, "image_url") && !strings.Contains(in, "自定看图要求") {
+				t.Error("请阿禾提问时没有结合照片接话")
+			}
+			reply = "那床红花被是怎么来的呀？\n【聊】"
+		default:
+			reply = "您那时候一定很忙，是不是总顾不上吃饭？\n【聊】"
+		}
+		fmt.Fprintf(w, `{"choices":[{"message":{"content":%q}}]}`, reply)
+	}))
+	defer upstream.Close()
+	m := textModel{protocol: "openai_chat", baseURL: upstream.URL, name: "demo", key: "sample"}
+	turn, err := m.interview(t.Context(), book{}, nil, "阿禾　当时在厂里做什么呢？\n", "刚进厂时看三台织布机，老断线。", nil)
+	if err != nil || turn.reply != response || turn.summary != addition {
+		t.Fatalf("未能留下自然的接话和新增记忆 %+v %v", turn, err)
+	}
+	turn, err = m.interview(t.Context(), book{}, nil, "讲述者　你想听什么？\n", "我小时候常去河边。", nil)
+	if err != nil || turn.reply != "您在河边最爱玩什么？" {
+		t.Fatalf("聊到新话题时丢失了合适的问题 %+v %v", turn, err)
+	}
+	turn, err = m.interview(t.Context(), book{}, nil, "", "我那年在厂里上班。", nil)
+	if err != nil || questionLine.MatchString(turn.reply) || strings.Contains(turn.reply, "吃饭") {
+		t.Fatalf("把推测改成了又一道问题 %+v %v", turn, err)
+	}
+	history := "讲述者　咱们别老问来问去的，随便聊会儿。\n阿禾　好呀。\n"
+	const quilt = "我小时候家里有一床红花被。"
+	turn, err = m.interview(t.Context(), book{}, nil, history, quilt, nil)
+	if err != nil || turn.reply != "红花被听着就喜庆。" || turn.summary != quilt {
+		t.Fatalf("闲聊时应当接话并记下往事 %+v %v", turn, err)
+	}
+	history += "讲述者　" + quilt + "\n阿禾　" + turn.reply + "\n"
+	turn, err = m.interview(t.Context(), book{}, nil, history, "你倒是问我点儿什么呀。", nil)
+	if err != nil || turn.reply != "那床红花被是怎么来的呀？" {
+		t.Fatalf("对方主动请阿禾提问时仍受之前的闲聊要求影响 %+v %v", turn, err)
+	}
+	m.prompts.Photo = "自定看图要求"
+	turn, err = m.interview(t.Context(), book{}, nil, history, "你问我吧。", []byte("照片"))
+	if err != nil || turn.reply != "那床红花被是怎么来的呀？" {
+		t.Fatalf("发照片请阿禾提问时未能接上话题 %+v %v", turn, err)
+	}
+}
+
 func TestPromptScenes(t *testing.T) {
 	s := database(t)
 	code, bid := trial(t, s)
