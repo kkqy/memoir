@@ -20,15 +20,15 @@ const rehearsalLine = "今天再讲讲去武汉那回。"
 const rehearsalNotes = "一九八三年去武汉考试。一九八四年九月，爸送我去武汉报到。"
 
 type rehearsalSample struct {
-	Scene, Title, Notes, History, Line, Hint string
+	Scene, Title, Notes, History, Line, Hint, Memory string
 }
 
 // 只接受场景名。试访中的笔记、对话都来自下面的虚构样例。
 var rehearsalSamples = []rehearsalSample{
 	{Scene: "resume", Title: "接着上次聊", Notes: rehearsalNotes, Line: rehearsalLine,
 		Hint: "看看阿禾能否分清这两趟行程。"},
-	{Scene: "follow_up", Title: "追问往事", History: "讲述者　我以前在纺织厂上班。\n阿禾　您在厂里做什么呢？\n",
-		Line: "我看三台织布机，刚上班的时候老断线。", Hint: "看看阿禾会顺着哪个细节往下问。"},
+	{Scene: "follow_up", Title: "追问往事", Memory: "我以前在纺织厂上班。", History: "讲述者　我以前在纺织厂上班。\n阿禾　您在厂里做什么呢？\n",
+		Line: "我看三台织布机，刚上班的时候老断线。", Hint: "看看阿禾怎样追问，并把新细节补进原来的记忆。"},
 	{Scene: "chat", Title: "聊家常", Line: "我做面条从来不用买来的面，都是自己和的。",
 		Hint: "听听阿禾怎么从家常小事聊起。"},
 }
@@ -36,6 +36,7 @@ var rehearsalSamples = []rehearsalSample{
 type rehearsalResult struct {
 	Transcript    string `json:"transcript,omitempty"`
 	Reply         string `json:"reply,omitempty"`
+	Memory        string `json:"memory,omitempty"`
 	Audio         []byte `json:"audio,omitempty"`
 	RecognitionMS int64  `json:"recognition_ms"`
 	ReplyMS       int64  `json:"reply_ms"`
@@ -150,7 +151,13 @@ func (s *server) rehearsal(w http.ResponseWriter, r *http.Request) {
 	if c.model.key != "" {
 		start := time.Now()
 		b := book{Title: "我走过的路", Notes: sample.Notes}
-		out.Reply, _, err = c.model.interview(ctx, b, sample.History, line, nil)
+		var doc []memoryLine
+		if sample.Memory != "" {
+			doc = []memoryLine{{Topic: "在纺织厂工作", Text: sample.Memory}}
+		}
+		turn, err := c.model.interview(ctx, b, doc, sample.History, line, nil)
+		out.Reply = turn.reply
+		out.Memory = turn.summary
 		if err != nil {
 			out.Error = "没有收到采访者的回复，请检查文字模型的地址、协议和权限。"
 			if c.model.effort != "" {

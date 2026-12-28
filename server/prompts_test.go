@@ -77,7 +77,7 @@ func TestPromptScenes(t *testing.T) {
 	h := s.routes()
 	cookie := adminForm(t, h, "/admin/login", url.Values{"username": {s.username}, "password": {s.password}}, nil).Result().Cookies()[0]
 	form := url.Values{
-		"interview": {"自定语气"}, "follow_up": {"自定追问"}, "chat": {"自定闲聊"}, "resume": {"自定续聊"},
+		"interview": {"自定语气"}, "memory": {"自定记忆"}, "follow_up": {"自定追问"}, "chat": {"自定闲聊"}, "resume": {"自定续聊"},
 		"photo": {"自定照片"}, "notes": {"自定笔记"}, "draft": {"自定写稿"}, "revision": {"自定修订"},
 	}
 	if w := adminForm(t, h, "/admin/prompts", form, cookie); w.Code != 204 {
@@ -104,18 +104,18 @@ func TestPromptScenes(t *testing.T) {
 		if w.Code != 200 || !strings.Contains(w.Body.String(), "当时您怎么做的呀？") || strings.Contains(w.Body.String(), "【忆】") {
 			t.Fatalf("试访回应异常 %s", w.Body)
 		}
-		check("自定语气\n\n"+interviewFormat, form.Get(sample.Scene), sample.Line)
+		check("自定语气\n\n自定记忆\n\n"+interviewFormat, form.Get(sample.Scene), sample.Line)
 	}
 	m := s.currentServices().model
-	if _, _, err := m.interview(t.Context(), book{}, "讲述者　今天去买菜了。\n阿禾　买了什么？\n", "青菜和豆腐。", nil); err != nil {
+	if _, err := m.interview(t.Context(), book{}, nil, "讲述者　今天去买菜了。\n阿禾　买了什么？\n", "青菜和豆腐。", nil); err != nil {
 		t.Fatal(err)
 	}
-	check("自定语气\n\n"+interviewFormat, "自定闲聊", "青菜和豆腐")
-	_, label, err := m.interview(t.Context(), book{}, "阿禾　这是在哪里？\n", "小时候住的地方", []byte("照片"))
-	if err != nil || label != "忆" {
-		t.Fatalf("聊照片时没有正确分类 %s %v", label, err)
+	check("自定语气\n\n自定记忆\n\n"+interviewFormat, "自定闲聊", "青菜和豆腐")
+	turn, err := m.interview(t.Context(), book{}, nil, "阿禾　这是在哪里？\n", "小时候住的地方", []byte("照片"))
+	if err != nil || turn.label != "忆" {
+		t.Fatalf("聊照片时没有正确分类 %s %v", turn.label, err)
 	}
-	check("自定语气\n\n"+interviewFormat, "自定照片", "input_image")
+	check("自定语气\n\n自定记忆\n\n"+interviewFormat, "自定照片", "input_image")
 
 	path := fmt.Sprintf("/api/books/%d", bid)
 	id, err := s.add(t.Context(), bid, "text", "小时候在码头住。", nil)

@@ -11,25 +11,19 @@ import (
 
 func TestModelFormats(t *testing.T) {
 	for _, tc := range []struct {
-		protocol, endpoint, field, value, photo, response, partial string
+		protocol, endpoint, photo, response, partial string
 	}{
-		{"openai_chat", "/chat/completions", "Authorization", "Bearer sample", "image_url",
+		{"openai_chat", "/chat/completions", "image_url",
 			`{"choices":[{"message":{"content":"那时住在哪儿？"},"finish_reason":"stop"}]}`,
 			`{"choices":[{"message":{"content":"没说完"},"finish_reason":"length"}]}`},
-		{"openai_responses", "/responses", "Authorization", "Bearer sample", "input_image",
+		{"openai_responses", "/responses", "input_image",
 			`{"status":"completed","output":[{"type":"reasoning"},{"type":"message","content":[{"type":"output_text","text":"那时住在哪儿？"}]}]}`,
 			`{"status":"incomplete","output":[{"type":"message","content":[{"type":"output_text","text":"没说完"}]}]}`},
-		{"anthropic_messages", "/messages", "x-api-key", "sample", "image",
-			`{"content":[{"type":"thinking","text":"内部思考"},{"type":"text","text":"那时住在哪儿？"}],"stop_reason":"end_turn"}`,
-			`{"content":[{"type":"text","text":"没说完"}],"stop_reason":"max_tokens"}`},
 	} {
 		t.Run(tc.protocol, func(t *testing.T) {
 			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path != "/v1"+tc.endpoint || r.Header.Get(tc.field) != tc.value {
+				if r.URL.Path != "/v1"+tc.endpoint || r.Header.Get("Authorization") != "Bearer sample" {
 					t.Error("请求路径或认证有误")
-				}
-				if tc.protocol == "anthropic_messages" && r.Header.Get("anthropic-version") != "2023-06-01" {
-					t.Error("缺少版本")
 				}
 				data, _ := io.ReadAll(r.Body)
 				body := string(data)
@@ -43,24 +37,21 @@ func TestModelFormats(t *testing.T) {
 				switch {
 				case strings.Contains(body, "提高思考等级"):
 					want := map[string]string{
-						"openai_chat":        `"reasoning_effort":"high"`,
-						"openai_responses":   `"reasoning":{"effort":"high"}`,
-						"anthropic_messages": `"output_config":{"effort":"high"}`,
+						"openai_chat":      `"reasoning_effort":"high"`,
+						"openai_responses": `"reasoning":{"effort":"high"}`,
 					}
-					if !strings.Contains(body, want[tc.protocol]) ||
-						(tc.protocol == "anthropic_messages" && !strings.Contains(body, `"thinking":{"type":"adaptive"}`)) {
+					if !strings.Contains(body, want[tc.protocol]) {
 						t.Errorf("请求没有应用所选思考等级 %s", body)
 					}
 				case strings.Contains(body, "关闭思考"):
 					want := map[string]string{
-						"openai_chat":        `"reasoning_effort":"none"`,
-						"openai_responses":   `"reasoning":{"effort":"none"}`,
-						"anthropic_messages": `"thinking":{"type":"disabled"}`,
+						"openai_chat":      `"reasoning_effort":"none"`,
+						"openai_responses": `"reasoning":{"effort":"none"}`,
 					}
-					if !strings.Contains(body, want[tc.protocol]) || strings.Contains(body, "output_config") {
+					if !strings.Contains(body, want[tc.protocol]) {
 						t.Errorf("关闭思考时格式错误 %s", body)
 					}
-				case strings.Contains(body, "reasoning") || strings.Contains(body, "thinking") || strings.Contains(body, "output_config"):
+				case strings.Contains(body, "reasoning"):
 					t.Error("默认设置向模型发送了额外的思考参数")
 				}
 				if !strings.Contains(body, `"type":"`+tc.photo+`"`) || !strings.Contains(body, "image/png") || !strings.Contains(body, "iVBORw0KGgo=") {

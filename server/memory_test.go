@@ -72,8 +72,15 @@ func TestRepeatedDatesAndCorrection(t *testing.T) {
 	if err = s.db.QueryRow(t.Context(), "SELECT body FROM entries WHERE id=$1", id).Scan(&original); err != nil || !strings.Contains(original, "1948") {
 		t.Fatal(original, err)
 	}
-	if len(input) != 0 {
-		t.Fatalf("错误的年份不应送给模型，调用了%d次", len(input))
+	// 出生年份和已说清的入学年份各整理一次，错误年份和重复说法不发送。
+	if len(input) != 2 {
+		t.Fatalf("应只整理出生和更正两条消息，调用了%d次", len(input))
+	}
+	for range 2 {
+		in := <-input
+		if strings.Contains(in, "1948") || strings.Contains(in, "一九四八") {
+			t.Fatalf("错误的年份不应送给模型 %s", in)
+		}
 	}
 	say("后来我常去学校后面的小河摸鱼。")
 	request(t, h, code, "POST", path+"/suggest/memoir", nil, 200)

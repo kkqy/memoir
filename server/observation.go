@@ -148,6 +148,11 @@ func amendedClaim(old, answer string) (corrected string, ambiguous bool) {
 
 // 新消息先留下可核对的原文。即便没有文字模型，也能记下清楚的过去经历并搁置明显的时间错误。
 func observe(ctx context.Context, tx pgx.Tx, bid, id int64, text string, editing bool) error {
+	if editing {
+		if err := forgetSummary(ctx, tx, bid, id); err != nil {
+			return err
+		}
+	}
 	if text == "" || privateLine(text) || interviewCommand(text) != "" {
 		if !editing && omitPrevious.MatchString(text) {
 			var previous int64

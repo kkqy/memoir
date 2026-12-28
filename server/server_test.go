@@ -358,7 +358,7 @@ func TestTranscriptMemoryAndRevision(t *testing.T) {
 	// 跨过最近记录窗口，重新经 HTTP 读取已保存笔记。
 	request(t, h, code, "POST", path+"/entries", map[string]string{"body": "接着讲去武汉那回。"}, 201)
 	if in := <-inputs; !strings.Contains(in, notes) || strings.Contains(in, raw) || strings.Contains(in, draft) ||
-		!strings.Contains(in, "接着讲去武汉那回") || strings.Count(in, "后来在苏州工作") != 15 {
+		!strings.Contains(in, "接着讲去武汉那回") || strings.Count(in, "后来在苏州工作") != 1 {
 		t.Fatalf("提问未区分最近访谈、确认笔记和书稿 %s", in)
 	}
 	var current struct{ Book book }

@@ -142,7 +142,7 @@ func (s *server) showBook(w http.ResponseWriter, r *http.Request, b book) {
 		internalError(w, err)
 		return
 	}
-	send(w, 200, map[string]any{"book": b, "entries": entries, "memories": memories})
+	send(w, 200, map[string]any{"book": b, "entries": entries, "memories": memories, "document": paragraphs(memoryDocument(memories, 0))})
 }
 
 func (s *server) editBook(w http.ResponseWriter, r *http.Request, b book) {
@@ -243,6 +243,11 @@ func (s *server) selectEntry(w http.ResponseWriter, r *http.Request, b book) {
 		}
 		if privateLine(excerpt) {
 			return omitMemory(ctx, tx, b.ID, id)
+		}
+		if in.Excerpt != nil {
+			if err := forgetSummary(ctx, tx, b.ID, id); err != nil {
+				return err
+			}
 		}
 		if excerpt == "" {
 			// 没有图注的照片也可以再次选入，不产生一条空白往事。

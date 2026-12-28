@@ -5,6 +5,35 @@ import 'api.dart';
 import 'editor.dart';
 import 'style.dart';
 
+// 按原来的时间顺序展示，每段只出现一次。待核对的话仍然可以单独修改。
+List<Json> readMemories(Json data) {
+  final rows = (data['memories'] as List? ?? []).cast<Json>();
+  final originals = {for (final row in rows) row['source']: row};
+  final sections = <int, Json>{};
+  for (final paragraph in (data['document'] as List? ?? []).cast<Json>()) {
+    final sources = (paragraph['sources'] as List).cast<int>();
+    final items = [for (final id in sources) originals[id]!];
+    if (items.length == 1 && items.first['text'] == paragraph['text']) {
+      continue;
+    }
+    final section = {...paragraph, 'originals': items};
+    for (final id in sources) {
+      sections[id] = section;
+    }
+  }
+  final shown = <int>{};
+  final result = <Json>[];
+  for (final item in rows) {
+    final section = sections[item['source']];
+    if (section == null) {
+      result.add(item);
+    } else if (shown.add(section['id'])) {
+      result.add(section);
+    }
+  }
+  return result;
+}
+
 class Manuscript extends StatefulWidget {
   const Manuscript({
     super.key,
@@ -289,7 +318,7 @@ class _ManuscriptState extends State<Manuscript> {
           refreshed: (data) => setState(() {
             changed = true;
             reviewDraft = book['draft'] != '';
-            memories = (data['memories'] as List? ?? []).cast<Json>();
+            memories = readMemories(data);
             entries = (data['entries'] as List).cast<Json>();
           }),
         ),
@@ -527,7 +556,7 @@ class _MemoriesState extends State<Memories> {
     final data = await widget.api.request(widget.path);
     if (!mounted) return;
     widget.refreshed(data);
-    setState(() => memories = (data['memories'] as List? ?? []).cast<Json>());
+    setState(() => memories = readMemories(data));
   }
 
   Future<void> _options(Json item) async {
@@ -579,6 +608,52 @@ class _MemoriesState extends State<Memories> {
                     separatorBuilder: (_, _) => const Divider(height: 1),
                     itemBuilder: (context, index) {
                       final item = memories[index];
+                      final originals = item['originals'] as List<Json>?;
+                      if (originals != null) {
+                        return ExpansionTile(
+                          key: ValueKey(item['id']),
+                          shape: const Border(),
+                          tilePadding: const EdgeInsets.symmetric(vertical: 10),
+                          title: Text(
+                            item['text'],
+                            style: theme.textTheme.bodyLarge,
+                          ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              originals.length == 1
+                                  ? '查看原话'
+                                  : '查看 ${originals.length} 条原话',
+                              style: TextStyle(
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                          ),
+                          expandedCrossAxisAlignment:
+                              CrossAxisAlignment.stretch,
+                          children: [
+                            for (final source in originals)
+                              ListTile(
+                                tileColor:
+                                    theme.colorScheme.surfaceContainerLowest,
+                                contentPadding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  10,
+                                  8,
+                                  10,
+                                ),
+                                title: Text(
+                                  source['text'],
+                                  style: theme.textTheme.bodyLarge,
+                                ),
+                                trailing: const Icon(
+                                  Icons.chevron_right_rounded,
+                                ),
+                                onTap: () => _options(source),
+                              ),
+                          ],
+                        );
+                      }
                       return ListTile(
                         contentPadding: const EdgeInsets.symmetric(
                           vertical: 10,

@@ -54,10 +54,6 @@ func TestServiceSettings(t *testing.T) {
 		saved.voice.silence != 1900 || saved.voice.voice != "新音色" || !strings.Contains(overview(), "新模型") {
 		t.Fatal("保存新设置时丢失了留空的密钥或没有即时刷新")
 	}
-	unsupported := url.Values{"llm_protocol": {"anthropic_messages"}, "llm_model": {"demo"}, "llm_api_key": {"new-secret"}, "llm_reasoning_effort": {"minimal"}}
-	if w := adminForm(t, h, path, unsupported, cookie); w.Code != 400 || saved != s.currentServices() {
-		t.Fatal("接受了 Messages 不支持的思考等级")
-	}
 	for field, value := range map[string]string{
 		"llm_protocol": "unknown", "llm_base_url": "https://another.example", "llm_model": "",
 		"speech_ws_url": "wss://another.example", "asr_silence_ms": "5秒", "llm_reasoning_effort": "maybe",
@@ -118,12 +114,8 @@ func TestModelSelection(t *testing.T) {
 		switch {
 		case r.Header.Get("Authorization") == "Bearer saved":
 			fmt.Fprint(w, `{"data":[{"id":"z"},{"id":"a"},{"id":"a"},{"id":" "}]}`)
-		case r.Header.Get("x-api-key") == "fresh" && r.Header.Get("anthropic-version") == "2023-06-01":
-			if r.URL.Query().Get("after_id") == "a+b" {
-				fmt.Fprint(w, `{"data":[{"id":"c"}],"has_more":false}`)
-			} else {
-				fmt.Fprint(w, `{"data":[{"id":"a+b"}],"has_more":true,"last_id":"a+b"}`)
-			}
+		case r.Header.Get("Authorization") == "Bearer fresh":
+			fmt.Fprint(w, `{"data":[{"id":"c"},{"id":"a+b"}]}`)
 		default:
 			http.Error(w, "密钥错误，不能转发此消息", 403)
 		}
@@ -143,7 +135,7 @@ func TestModelSelection(t *testing.T) {
 		}
 	}
 	check(`{"models":["a","z"]}`)
-	form.Set("llm_protocol", "anthropic_messages")
+	form.Set("llm_protocol", "openai_chat")
 	form.Set("llm_api_key", "fresh")
 	check(`{"models":["a+b","c"]}`)
 	form.Set("llm_api_key", "wrong")

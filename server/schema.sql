@@ -34,6 +34,9 @@ CREATE TABLE IF NOT EXISTS books (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- 本人改过或移出往事后，先前复述过旧说法的回复不再参与接话。
+ALTER TABLE books ADD COLUMN IF NOT EXISTS last_review timestamptz NOT NULL DEFAULT '-infinity';
+
 -- 邀请讲述者时创建回忆录，同一讲述者只能拥有一本。
 CREATE UNIQUE INDEX IF NOT EXISTS one_memoir_per_narrator ON books(narrator_id);
 
@@ -70,3 +73,9 @@ CREATE TABLE IF NOT EXISTS memories (
     related bigint REFERENCES entries(id)
 );
 CREATE INDEX IF NOT EXISTS memories_by_book ON memories(book_id, state, source);
+
+-- 每本书有一份按讲述顺序追加的记忆文档。每条只记录本次新增的事实。
+-- 补充旧话题时引用第一条的来源，移出或更正后不再沿用旧话题。
+ALTER TABLE memories ADD COLUMN IF NOT EXISTS summary text NOT NULL DEFAULT '';
+ALTER TABLE memories ADD COLUMN IF NOT EXISTS topic text NOT NULL DEFAULT '';
+ALTER TABLE memories ADD COLUMN IF NOT EXISTS topic_source bigint REFERENCES entries(id);

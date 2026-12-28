@@ -6,17 +6,22 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-	"unicode"
 
 	"github.com/jackc/pgx/v5"
 )
 
-// 标记供后端整理往事使用，聊天和通话只展示后面的回复。
-const interviewFormat = `判断讲述者最后一句话的意思。只以讲述者说的为准，示例和阿禾说的都不算。
-【忆】自己或家人的过去。顺着前文回答往事的细节也算，即使没说时间。
-【疑】有具体、明显的常识矛盾。少见的经历和省略句不算。有疑点先听，不附和也不追问。
-【聊】现在的事、习惯、提问、玩笑、假设或愿望等。
-只输出一行，以【忆】【疑】【聊】中的一个标记开头，紧跟对本人说的话，不解释分类。`
+// 回复与本轮的记忆更新共用一次模型调用。只有第一行的口语部分可以展示或朗读。
+const interviewFormat = `每次只输出两行。第一行只写给讲述者的口语回应。第二行写【话题名】本次新增的记忆。
+没有新增的往事、闲聊、玩笑、愿望、提问、只发照片没有说明，第二行只写【聊】。明显有常识矛盾时第二行只写【疑】，先不附和也不追问。少见的经历和省略句不算。
+例如已有【河边的童年】小时候我家住在河边。本人说“常去摸鱼”，输出
+您是怎么摸鱼的呀？
+【河边的童年】我常去河里摸鱼。
+本人说“毕业后去了武汉读大学”，输出
+您读的什么专业呀？
+【大学生活】毕业后，我去武汉上大学。
+本人问“还记得我小时候住哪儿吗”，输出
+您跟我说过小时候家住在河边。
+【聊】`
 
 var memoryPause = regexp.MustCompile(`^(?:(?:这|那)(?:段|件事|个|会儿))?我?(?:也|有点|真|实在)?(?:记不清|想不起来|记不得|想不起|想不清|不记得)了?$`)
 
@@ -78,48 +83,6 @@ func clarification(text, concern string) string {
 	return "您说“" + string(words) + "”，我怕没听明白，当时是怎么回事呀？"
 }
 
-// 被提起的旧事即使已经离开最近几轮聊天，也能接着聊。只带入原话，不带书稿和猜测。
-func (s *server) recall(ctx context.Context, bid, before int64, line string) (string, error) {
-	runes := []rune(line)
-	pairs := map[string]bool{}
-	for i := 1; i < len(runes); i++ {
-		if unicode.Is(unicode.Han, runes[i-1]) && unicode.Is(unicode.Han, runes[i]) {
-			pairs[string(runes[i-1:i+1])] = true
-		}
-	}
-	for _, word := range []string{"我在", "我去", "那年", "那次", "那回", "时候", "说过", "今天", "记得", "我们", "我想", "后来", "那时", "了一", "以前", "一年", "当年", "那个"} {
-		delete(pairs, word)
-	}
-	if len(pairs) == 0 {
-		return "", nil
-	}
-	rows, err := s.db.Query(ctx, `SELECT body FROM memories WHERE book_id=$1 AND source<$2
-		AND state IN ('recorded','confirmed') ORDER BY source DESC`, bid, before)
-	if err != nil {
-		return "", err
-	}
-	defer rows.Close()
-	var earlier strings.Builder
-	found := 0
-	for rows.Next() {
-		var body string
-		if err := rows.Scan(&body); err != nil {
-			return "", err
-		}
-		for pair := range pairs {
-			if strings.Contains(body, pair) {
-				fmt.Fprintln(&earlier, body)
-				found++
-				break
-			}
-		}
-		if found == 4 {
-			break
-		}
-	}
-	return earlier.String(), rows.Err()
-}
-
 func (s *server) ask(ctx context.Context, b book, latest int64, photo []byte, model textModel) (chatReply, error) {
 	type message struct {
 		ID                                      int64
@@ -131,7 +94,9 @@ func (s *server) ask(ctx context.Context, b book, latest int64, photo []byte, mo
 		COALESCE(m.state,''),COALESCE(p.state,''),COALESCE(p.concern,''),COALESCE(m.related,0),
 		COALESCE(e.clarifies,0),EXISTS(SELECT 1 FROM entries q WHERE q.clarifies=m.related)
 		FROM entries e LEFT JOIN memories m ON m.source=e.id LEFT JOIN memories p ON p.source=m.related
-		WHERE e.book_id=$1 AND e.id<=$2 ORDER BY e.id DESC LIMIT 16`, b.ID, latest)
+		WHERE e.book_id=$1 AND e.id<=$2
+			AND (e.kind<>'question' OR e.created_at>(SELECT last_review FROM books WHERE id=$1))
+		ORDER BY e.id DESC LIMIT 3`, b.ID, latest)
 	if err != nil {
 		return chatReply{}, err
 	}
@@ -161,25 +126,16 @@ func (s *server) ask(ctx context.Context, b book, latest int64, photo []byte, mo
 	if last.State == "pending" || (last.State == "repeat" && last.ParentState == "pending") {
 		return chatReply{text: "嗯，我在听。您慢慢讲。"}, nil
 	}
-	if last.State == "confirmed" && last.Related != 0 {
-		return chatReply{text: "哦，明白了。我按您刚说的记。"}, nil
-	}
-	if last.State == "recorded" && myBirth.MatchString(normalizeNumbers(last.Text)) && len([]rune(last.Text)) <= 18 {
-		return chatReply{text: "您小时候住的地方，是什么样的呀？"}, nil
-	}
 	if len(recent) > 1 && recent[1].Clarifies != 0 && isAffirmative(last.Text) {
 		return chatReply{text: "嗯，听明白了。您接着说。"}, nil
 	}
-	var history strings.Builder
-	if len(recent) == 16 {
-		earlier, err := s.recall(ctx, b.ID, recent[len(recent)-1].ID, last.Text)
-		if err != nil {
-			return chatReply{}, err
-		}
-		if earlier != "" {
-			fmt.Fprintf(&history, "本人从前提到的往事\n%s\n", earlier)
-		}
+	// 从数据库读取本轮开始前的文档。通话复用连接，仍能看见上一句话的更新。
+	memories, err := s.timeline(ctx, b.ID)
+	if err != nil {
+		return chatReply{}, err
 	}
+	doc := interviewDocument(memoryDocument(memories, latest), last.Text)
+	var history strings.Builder
 	for i := len(recent) - 1; i > 0; i-- {
 		msg := recent[i]
 		if msg.Kind == "question" {
@@ -191,8 +147,7 @@ func (s *server) ask(ctx context.Context, b book, latest int64, photo []byte, mo
 				continue
 			}
 		}
-		if msg.Clarifies != 0 || msg.State == "pending" || msg.State == "excluded" || msg.State == "replaced" ||
-			(msg.State == "repeat" && msg.ParentState != "recorded" && msg.ParentState != "confirmed") {
+		if msg.Clarifies != 0 || msg.State == "pending" || msg.State == "excluded" || msg.State == "replaced" || msg.State == "repeat" {
 			continue
 		}
 		if msg.Kind != "question" && (interviewCommand(msg.Text) != "" || privateLine(msg.Text)) {
@@ -205,57 +160,101 @@ func (s *server) ask(ctx context.Context, b book, latest int64, photo []byte, mo
 		case "photo":
 			speaker = "讲述者发来照片，附言"
 		}
-		fmt.Fprintf(&history, "%s　%s\n", speaker, msg.Text)
+		words := []rune(msg.Text)
+		if len(words) > 500 {
+			words = words[len(words)-500:]
+		}
+		fmt.Fprintf(&history, "%s　%s\n", speaker, string(words))
 	}
-	text, label, err := model.interview(ctx, b, history.String(), last.Text, photo)
+	turn, err := model.interview(ctx, b, doc, history.String(), last.Text, photo)
 	if err != nil {
 		return chatReply{}, err
 	}
-	if last.Text != "" && (last.State == "" || last.State == "recorded") && !casualToday(last.Text) {
-		switch label {
-		case "忆", "疑":
-			state, concern := "recorded", ""
-			if label == "疑" {
-				state, concern = "pending", "需要再听本人说清楚"
-				text = "嗯，我在听。您慢慢讲。"
-			}
-			_, err = s.db.Exec(ctx, `INSERT INTO memories(source,book_id,body,state,concern) VALUES ($1,$2,$3,$4,$5)
-				ON CONFLICT (source) DO UPDATE SET state=excluded.state,concern=excluded.concern
-				WHERE memories.state='recorded'`, latest, b.ID, last.Text, state, concern)
-		}
+	reply := chatReply{text: turn.reply}
+	if last.Text == "" || casualToday(last.Text) || last.State == "repeat" || last.State == "replaced" || (last.State == "" && nonliteral.MatchString(last.Text)) {
+		return reply, nil
 	}
-	return chatReply{text: text}, err
+	state, concern := "recorded", ""
+	var topicSource int64
+	switch turn.label {
+	case "聊":
+		// “聊聊我小时候吧”也能匹配时间词。撤掉本轮预记的往事，原话仍留在聊天里。
+		if last.State == "recorded" {
+			_, err = s.db.Exec(ctx, `DELETE FROM memories WHERE book_id=$1 AND source=$2
+				AND state='recorded' AND birth_year=0 AND body=$3`, b.ID, latest, last.Text)
+		}
+		return reply, err
+	case "疑":
+		if last.State == "confirmed" {
+			return reply, nil
+		}
+		state, concern = "pending", "需要再听本人说清楚"
+		reply.text = "嗯，我在听。您慢慢讲。"
+	case "忆":
+		// 同名话题只保存一次，后面的句子引用当前文档里的起点。模型不能指定消息编号。
+		for _, p := range doc {
+			if turn.topic != "" && turn.topic == p.Topic {
+				topicSource, turn.topic = p.Anchor, ""
+				break
+			}
+		}
+		// 照片可用来接话。讲述者说“我画的头像”并不代表画中人是本人，
+		// 记忆里保留他的说明，不能把图片模型补出来的身份放进文档。
+		if len(photo) > 0 {
+			turn.summary = last.Text
+			if topicSource == 0 && !strings.Contains(last.Text, turn.topic) {
+				turn.topic = ""
+			}
+		}
+	default:
+		return reply, nil
+	}
+	_, err = s.db.Exec(ctx, `INSERT INTO memories(source,book_id,body,state,concern,summary,topic,topic_source)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,NULLIF($8,0))
+		ON CONFLICT (source) DO UPDATE SET
+			state=CASE WHEN memories.state='confirmed' THEN memories.state ELSE excluded.state END,
+			concern=excluded.concern,summary=excluded.summary,topic=excluded.topic,topic_source=excluded.topic_source
+		WHERE memories.state IN ('recorded','confirmed') AND memories.body=excluded.body`,
+		latest, b.ID, last.Text, state, concern, turn.summary, turn.topic, topicSource)
+	return reply, err
+}
+
+type interviewTurn struct {
+	reply, label, topic, summary string
 }
 
 var (
-	labelMarker = regexp.MustCompile(`[【\[]([忆疑聊])[】\]]`)
-	leading     = regexp.MustCompile(`肯定|一定很|想必|准是|是不是|看来|是怕|舍不得|是为了|是因为|是觉得|是专门|一定是|心里一定|一[夜宿]没睡|睡得真(?:香|安稳)`)
-	greeting    = regexp.MustCompile(`^(早上好|早安|早啊|上午好|中午好|下午好|晚上好|您好|你好)`)
-	resumeTopic = regexp.MustCompile(`接着|继续|上回|上次|那回|那次|说过|聊过|再讲|再聊`)
-	pausedTopic = regexp.MustCompile(`咱们先放一放|咱们聊点别的|咱们略过这段|换个话题`)
+	memoryMarker = regexp.MustCompile(`[【\[]([^】\]\r\n]+)[】\]]`)
+	leading      = regexp.MustCompile(`肯定|一定很|想必|准是|是不是|看来|是怕|舍不得|是为了|是因为|是觉得|是专门|一定是|心里一定|一[夜宿]没睡|睡得真(?:香|安稳)`)
+	greeting     = regexp.MustCompile(`^(早上好|早安|早啊|上午好|中午好|下午好|晚上好|您好|你好)`)
+	resumeTopic  = regexp.MustCompile(`接着|继续|上回|上次|那回|那次|说过|聊过|再讲|再聊`)
+	pausedTopic  = regexp.MustCompile(`咱们先放一放|咱们聊点别的|咱们略过这段|换个话题`)
 )
 
-func (m textModel) interview(ctx context.Context, b book, history, line string, photo []byte) (string, string, error) {
+func (m textModel) interview(ctx context.Context, b book, doc []memoryLine, history, line string, photo []byte) (interviewTurn, error) {
 	var prompt strings.Builder
-	if history != "" {
-		fmt.Fprintf(&prompt, "此前的聊天记录\n%s", history)
-	}
+	// 固定提示、记忆文档、本人笔记放在前面。轮换的近况和新输入放在末尾，以便复用前缀。
+	writeDocument(&prompt, doc)
 	if b.Notes != "" {
 		fmt.Fprintf(&prompt, "\n本人保存的续聊笔记\n%s\n", b.Notes)
 	}
-	fmt.Fprintf(&prompt, "\n对方现在说：%s\n", line)
+	if history != "" {
+		fmt.Fprintf(&prompt, "\n此前的聊天记录\n%s", history)
+	}
 	cues := m.prompts.effective()
 	turns := strings.Split(strings.TrimSpace(history), "\n")
 	lastTurn := turns[len(turns)-1]
-	answered := strings.HasSuffix(lastTurn, "？") || strings.HasSuffix(lastTurn, "?")
+	answered := questionLine.MatchString(lastTurn)
 	// 例如今天去买菜，答“青菜和豆腐”时仍在聊今天，不要当成以前的经历。
 	today := len(turns) > 1 && casualToday(turns[len(turns)-2]) && !pastHint.MatchString(lastTurn)
 	past := pastHint.MatchString(normalizeNumbers(line))
-	continuing := b.Notes != "" || strings.Contains(history, "本人从前提到的往事")
+	continuing := b.Notes != "" || len(doc) > 0
 	guidance := cues.Chat
 	switch {
 	case len(photo) > 0:
 		guidance = cues.Photo
+	case questionLine.MatchString(line):
+		guidance = cues.Chat + "\n对方这次在提问。优先用文档里的事实直接回答，没记下来就坦白说明。不要把问题或回答再次记成往事。"
 	case continuing && resumeTopic.MatchString(line):
 		guidance = cues.Resume
 	case pausedTopic.MatchString(lastTurn) && !past:
@@ -265,19 +264,34 @@ func (m textModel) interview(ctx context.Context, b book, history, line string, 
 	}
 	// 固定风格和分类格式放在系统消息里，当前场景的要求紧跟这次对话。
 	fmt.Fprintf(&prompt, "\n本轮接话要求（不是讲述者的原话）\n%s", guidance)
-	system := cues.Interview + "\n\n" + interviewFormat
+	fmt.Fprintf(&prompt, "\n对方现在说：%s\n", line)
+	system := cues.Interview + "\n\n" + cues.Memory + "\n\n" + interviewFormat
 	reply, err := m.generate(ctx, system, prompt.String(), photo)
 	if err != nil {
-		return "", "", err
+		return interviewTurn{}, err
 	}
-	label := ""
-	// 有些模型会把分类放在句尾。不能把它显示给讲述者或读进电话里。
-	if match := labelMarker.FindStringSubmatch(reply); match != nil {
-		label = match[1]
-		reply = strings.TrimSpace(labelMarker.ReplaceAllString(reply, ""))
-		if reply == "" {
-			return "", "", errors.New("没有收到聊天回复")
+	// 有的模型把分类标在口语开头。只朗读口语，整理内容和操作标记都留在后端。
+	var turn interviewTurn
+	if at := memoryMarker.FindStringSubmatchIndex(reply); at != nil {
+		name := strings.TrimSpace(reply[at[2]:at[3]])
+		body := strings.TrimSpace(reply[at[1]:])
+		reply = strings.TrimSpace(reply[:at[0]])
+		switch name {
+		case "忆", "聊", "疑":
+			turn.label = name
+			if reply == "" {
+				reply = body
+			}
+		default:
+			turn.label = "忆"
+			if name != "" && name != "原话" && len([]rune(name)) <= 24 && body != "" && len([]rune(body)) <= 300 && !strings.ContainsAny(body, "\r\n") && groundedDraft(line, body) {
+				turn.topic, turn.summary = name, body
+			}
 		}
+	}
+	reply, _, _ = strings.Cut(reply, "\n")
+	if reply == "" {
+		return interviewTurn{}, errors.New("没有收到聊天回复")
 	}
 	// 小模型实测会把上一轮问题原封不动地再问一遍，或代讲述者补充动机。
 	// 遇到这些情况，顺着当前话题给出简短回应，避免再调一次模型拖慢通话。
@@ -298,7 +312,7 @@ func (m textModel) interview(ctx context.Context, b book, history, line string, 
 			reply = "您愿意讲讲这张照片吗？"
 		case greeting.MatchString(line):
 			reply = greeting.FindString(line) + "！这会儿正好聊几句。"
-		case label == "忆" || past:
+		case turn.label == "忆" || past:
 			reply = "那会儿，哪件小事您记得最清楚？"
 			if strings.Contains(history, "阿禾　"+reply) {
 				reply = "后来又发生了什么呀？"
@@ -307,5 +321,6 @@ func (m textModel) interview(ctx context.Context, b book, history, line string, 
 			reply = "嗯，咱们接着聊。"
 		}
 	}
-	return reply, label, nil
+	turn.reply = reply
+	return turn, nil
 }

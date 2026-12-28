@@ -50,9 +50,6 @@ func servicesFromForm(form url.Values) services {
 }
 
 func (m textModel) rootURL() string {
-	if m.protocol == "anthropic_messages" {
-		return cmp.Or(m.baseURL, "https://api.anthropic.com/v1")
-	}
 	return cmp.Or(m.baseURL, "https://api.openai.com/v1")
 }
 
@@ -66,9 +63,7 @@ func serviceOrigin(address, scheme string) string {
 }
 
 func (m textModel) checkEndpoint() error {
-	switch m.protocol {
-	case "openai_chat", "openai_responses", "anthropic_messages":
-	default:
+	if m.protocol != "openai_chat" && m.protocol != "openai_responses" {
 		return errors.New("请选择支持的文字模型协议。")
 	}
 	if serviceOrigin(m.rootURL(), "http") == "" {
@@ -94,8 +89,7 @@ func (m textModel) check() error {
 	if err := m.checkEndpoint(); err != nil {
 		return err
 	}
-	if !slices.ContainsFunc(effortLevels, func(e effortLevel) bool { return e.Value == m.effort }) ||
-		m.protocol == "anthropic_messages" && m.effort == "minimal" {
+	if !slices.ContainsFunc(effortLevels, func(e effortLevel) bool { return e.Value == m.effort }) {
 		return errors.New("请选择当前协议支持的思考等级。")
 	}
 	if m.key != "" && m.name == "" {

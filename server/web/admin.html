@@ -524,6 +524,7 @@ document.getElementById('show-password').onclick=function(){
       <div class="trial-sample" {{if $i}}hidden{{end}}>
         <div class="sample">
           {{if and $.Model .Notes}}<p class="muted">续聊笔记</p><p>{{.Notes}}</p>{{end}}
+          {{if .Memory}}<p class="muted">已有记忆</p><p>{{.Memory}}</p>{{end}}
           {{if .History}}<p class="muted">刚才的对话</p><p class="history">{{.History}}</p>{{end}}
           <p class="muted">模拟讲述 · {{if and $.ASR (eq .Scene "resume")}}合成语音{{else}}文字{{end}}</p>
           <blockquote>“{{.Line}}”</blockquote>
@@ -557,10 +558,9 @@ document.getElementById('show-password').onclick=function(){
       <select id="protocol" name="llm_protocol">
         <option value="openai_chat" {{if eq .Settings.Protocol "openai_chat"}}selected{{end}}>OpenAI Chat Completions</option>
         <option value="openai_responses" {{if eq .Settings.Protocol "openai_responses"}}selected{{end}}>OpenAI Responses</option>
-        <option value="anthropic_messages" {{if eq .Settings.Protocol "anthropic_messages"}}selected{{end}}>Anthropic Messages</option>
       </select>
       <label for="base-url">服务地址</label>
-      <input id="base-url" type="url" name="llm_base_url" value="{{.Settings.BaseURL}}" placeholder="留空使用默认地址" aria-describedby="base-help">
+      <input id="base-url" type="url" name="llm_base_url" value="{{.Settings.BaseURL}}" placeholder="https://api.openai.com/v1" aria-describedby="base-help">
       <p id="base-help" class="hint">留空使用官方地址。接口路径会自动补全。</p>
       <label for="model-key">文字服务密钥</label>
       <input id="model-key" type="password" name="llm_api_key" autocomplete="new-password" placeholder="{{if .Model}}已保存，留空沿用原密钥{{else}}填写密钥后启用{{end}}">
@@ -637,7 +637,7 @@ document.getElementById('show-password').onclick=function(){
         <textarea id="prompt-{{.Name}}" name="{{.Name}}" rows="10" aria-describedby="hint-{{.Name}}" data-default="{{.Default}}">{{.Text}}</textarea>
       </section>
       {{end}}
-      <p class="hint">系统会自动附上相关对话或素材，并处理往事分类和核对。留空或点击“恢复默认”后保存，即可使用内置提示词。</p>
+      <p class="hint">系统会自动附上记忆和相关对话，处理回复格式、往事分类和核对。留空或点击“恢复默认”后保存，即可使用内置提示词。</p>
     </div>
   </div>
   <p class="error save-error" role="alert" hidden></p>
@@ -705,16 +705,6 @@ const settings=document.getElementById('service-form');
 const prompts=document.getElementById('prompt-form');
 const saved=document.getElementById('saved');
 const savedScene=history.state?.scene;
-const protocol=document.getElementById('protocol');
-const effort=document.getElementById('effort');
-protocol.onchange=()=>{
-  const claude=protocol.value==='anthropic_messages';
-  document.getElementById('base-url').placeholder=claude?'https://api.anthropic.com/v1':'https://api.openai.com/v1';
-  const minimal=effort.querySelector('[value="minimal"]');
-  minimal.disabled=minimal.hidden=claude;
-  if(claude && effort.value==='minimal') effort.value='';
-};
-
 const model=document.getElementById('model');
 const modelDialog=document.getElementById('model-dialog');
 const modelSearch=document.getElementById('model-search');
@@ -831,7 +821,6 @@ function showPage(){
     for(const area of prompts.querySelectorAll('textarea')) area.oninput();
     prompts.querySelector('.save-error').hidden=true;
   }
-  protocol.onchange();
   saved.hidden=!history.state?.saved;
   if(!saved.hidden){
     saved.textContent=history.state.saved==='prompt-form'?'提示词已保存。':'访谈服务配置已保存。';
@@ -1021,7 +1010,7 @@ function step(title,ms,text){
   const name=document.createElement('strong');
   name.textContent=title;
   const time=document.createElement('span');
-  time.textContent=ms+' 毫秒';
+  time.textContent=ms==null?'':ms+' 毫秒';
   row.append(name,time);
   item.append(row);
   if(text){
@@ -1045,6 +1034,7 @@ start.onclick=async()=>{
     const result=await response.json();
     if(result.transcript) step('断句与转写',result.recognition_ms,result.transcript);
     if(result.reply) step('采访者的回应',result.reply_ms,result.reply);
+    if(result.memory) step('这次整理的记忆',null,result.memory);
     if(result.audio){
       step('合成首段语音',result.first_audio_ms);
       const audio=document.createElement('audio');

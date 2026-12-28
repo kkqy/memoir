@@ -13,9 +13,9 @@
     <span>近 7 天新增 {{.Total.Recent}} 条</span>
   </div>
   <div>
-    <span class="stat-label">{{template "icon" "check"}}已整理往事</span>
-    <b>{{.Total.Stories}}<small>段</small></b>
-    <span>另有 {{.Total.Pending}} 段待核对</span>
+    <span class="stat-label">{{template "icon" "check"}}记下的往事</span>
+    <b>{{.Total.Paragraphs}}<small>段</small></b>
+    <span>来自 {{.Total.Stories}} 条讲述</span>
   </div>
   <div>
     <span class="stat-label">{{template "icon" "book"}}已有书稿</span>
@@ -42,7 +42,7 @@
     </div>
   </div>
   <table aria-label="讲述者进度与访问权限">
-    <thead><tr><th>讲述者</th><th>收到素材</th><th>已整理往事</th><th>待核对</th><th>书稿</th><th>访问状态</th><th>操作</th></tr></thead>
+    <thead><tr><th>讲述者</th><th>收到素材</th><th>记下的往事</th><th>待核对</th><th>书稿</th><th>访问状态</th><th>操作</th></tr></thead>
     <tbody>
       {{range .People}}
       <tr data-access="{{if .Active}}on{{else}}off{{end}}">
@@ -55,8 +55,8 @@
           </div>
         </td>
         <td class="count"><span>素材</span>{{.Total.Materials}} 条</td>
-        <td class="count"><span>已整理</span>{{.Total.Stories}} 段</td>
-        <td class="count{{if .Total.Pending}} pending{{end}}"><span>待核对</span>{{.Total.Pending}} 段</td>
+        <td class="count"><span>往事</span>{{.Total.Paragraphs}} 段</td>
+        <td class="count{{if .Total.Pending}} pending{{end}}"><span>待核对</span>{{.Total.Pending}} 条</td>
         <td class="count"><span>书稿</span>{{if .Total.Characters}}{{.Total.Characters}} 字{{else}}暂无书稿{{end}}</td>
         <td class="status">{{if .Active}}<span class="badge on">已启用</span>{{else}}<span class="badge">已暂停</span>{{end}}</td>
         <td class="actions">
@@ -91,10 +91,11 @@
     <p>加上阿禾的 {{.Replies}} 条回复，共 {{.Messages}} 条聊天记录。</p>
   </section>
   <dl class="review">
-    <div><dt>已整理往事</dt><dd>{{.Stories}} 段<span>其中本人已确认 {{.Confirmed}} 段</span></dd></div>
-    <div><dt>待核对</dt><dd{{if .Pending}} class="pending"{{end}}>{{.Pending}} 段<span>暂不写进书里</span></dd></div>
+    <div><dt>记下的往事</dt><dd>{{.Paragraphs}} 段<span>来自 {{.Stories}} 条讲述</span></dd></div>
+    <div><dt>待核对</dt><dd{{if .Pending}} class="pending"{{end}}>{{.Pending}} 条<span>暂不写进书里</span></dd></div>
     <div><dt>已选素材</dt><dd>{{.Selected}} 条<span>本人选的摘录和照片</span></dd></div>
   </dl>
+  <p class="muted">记下的 {{.Stories}} 条讲述中，阿禾已整理 {{.Summarized}} 条，本人已确认 {{.Confirmed}} 条。</p>
 {{end}}
 <template id="overall" data-title="全站汇总">
   <p class="muted">{{len .People}} 位讲述者　{{.Active}} 位已启用　{{.Paused}} 位已暂停</p>

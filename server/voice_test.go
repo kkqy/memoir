@@ -25,8 +25,14 @@ func simulatedModels(t *testing.T) *httptest.Server {
 		if r.URL.Path == "/chat/completions" {
 			input, _ := io.ReadAll(r.Body)
 			answer := "那一宿您还记得什么？"
-			if bytes.Contains(input, []byte("补充一句")) {
-				answer = "您带了什么？"
+			if bytes.Contains(input, []byte("对方现在说：一宿硬座")) {
+				answer = "那一宿您还记得什么？\n【乘车】我坐了一宿硬座。"
+			}
+			if bytes.Contains(input, []byte("对方现在说：我再补充一句")) {
+				if !bytes.Contains(input, []byte("【乘车】我坐了一宿硬座。")) {
+					t.Error("同一次通话中没有使用刚刚整理好的记忆")
+				}
+				answer = "您带了什么？\n【聊】"
 			}
 			if bytes.Contains(input, []byte("声音中断")) {
 				answer = "谁在车站等您？"
@@ -113,7 +119,7 @@ func simulatedModels(t *testing.T) *httptest.Server {
 			case "input_text_buffer.append":
 				question = cmd.Text
 			case "input_text_buffer.commit":
-				if model != "tts" || question == "" {
+				if model != "tts" || question == "" || strings.Contains(question, "【") {
 					t.Error("没有正确提交合成文本")
 				}
 				if question == "谁在车站等您？" {

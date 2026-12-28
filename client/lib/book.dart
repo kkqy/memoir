@@ -63,7 +63,7 @@ class _BookPageState extends State<BookPage> {
         entries = (data['entries'] as List).cast<Json>();
         if (book == null) greeted = entries.isEmpty;
         book = data['book'] as Json;
-        memories = (data['memories'] as List? ?? []).cast<Json>();
+        memories = readMemories(data);
         pending = null;
         error = null;
       });

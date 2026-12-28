@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -46,52 +45,35 @@ func (m textModel) modelNames(ctx context.Context) ([]string, error) {
 	client := http.Client{CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		return http.ErrUseLastResponse
 	}}
+	req, err := http.NewRequestWithContext(ctx, "GET", endpoint, nil)
+	if err != nil {
+		return nil, errors.New("请检查文字服务地址。")
+	}
+	req.Header.Set("Authorization", "Bearer "+m.key)
+	res, err := client.Do(req)
+	if err != nil {
+		return nil, errors.New("无法连接文字服务，请检查地址和网络。")
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		switch res.StatusCode {
+		case 401, 403:
+			return nil, errors.New("无法读取模型列表，请检查密钥和访问权限。")
+		case 404, 405:
+			return nil, errors.New("服务没有提供模型列表，请检查地址或手动填写模型名称。")
+		default:
+			return nil, errors.New("获取模型失败，请稍后重试或手动填写模型名称。")
+		}
+	}
+	var models struct{ Data []struct{ ID string } }
+	if err := json.NewDecoder(res.Body).Decode(&models); err != nil {
+		return nil, errors.New("未能识别模型列表，请检查接口协议和地址。")
+	}
 	var names []string
-	var after string
-	for {
-		address := endpoint
-		if after != "" {
-			address += "?after_id=" + url.QueryEscape(after)
+	for _, item := range models.Data {
+		if name := strings.TrimSpace(item.ID); name != "" {
+			names = append(names, name)
 		}
-		req, err := http.NewRequestWithContext(ctx, "GET", address, nil)
-		if err != nil {
-			return nil, errors.New("请检查文字服务地址。")
-		}
-		m.authorize(req)
-		res, err := client.Do(req)
-		if err != nil {
-			return nil, errors.New("无法连接文字服务，请检查地址和网络。")
-		}
-		if res.StatusCode != http.StatusOK {
-			res.Body.Close()
-			switch res.StatusCode {
-			case 401, 403:
-				return nil, errors.New("无法读取模型列表，请检查密钥和访问权限。")
-			case 404, 405:
-				return nil, errors.New("服务没有提供模型列表，请检查地址或手动填写模型名称。")
-			default:
-				return nil, errors.New("获取模型失败，请稍后重试或手动填写模型名称。")
-			}
-		}
-		var page struct {
-			Data    []struct{ ID string }
-			HasMore bool   `json:"has_more"`
-			LastID  string `json:"last_id"`
-		}
-		err = json.NewDecoder(res.Body).Decode(&page)
-		res.Body.Close()
-		if err != nil {
-			return nil, errors.New("未能识别模型列表，请检查接口协议和地址。")
-		}
-		for _, item := range page.Data {
-			if name := strings.TrimSpace(item.ID); name != "" {
-				names = append(names, name)
-			}
-		}
-		if m.protocol != "anthropic_messages" || !page.HasMore || page.LastID == "" || page.LastID == after {
-			break
-		}
-		after = page.LastID
 	}
 	if len(names) == 0 {
 		return nil, errors.New("没有找到可用模型，请检查服务权限或手动填写模型名称。")
